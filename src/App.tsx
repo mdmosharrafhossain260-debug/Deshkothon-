@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { BellRing, Check, X } from 'lucide-react';
 import { StickyBottomAd } from './components/AdBanner';
 import { AdminPanel } from './components/AdminPanel';
 import { ArticleDetail } from './components/ArticleDetail';
@@ -23,11 +24,12 @@ import {
 import { FirebaseProvider, useFirebase } from './contexts/FirebaseContext';
 import { LanguageProvider, useLanguage } from './contexts/LanguageContext';
 import {
-  INITIAL_BREAKING_NEWS,
   INITIAL_CATEGORIES,
   INITIAL_HOMEPAGE_SECTIONS,
 } from './data/newsStore';
 import type { Article, PageRoute } from './types/news';
+import { getAutoBreakingItems } from './utils/breakingNews';
+import { applyPageSeoMeta } from './utils/seoMeta';
 
 function parseRouteFromPath(): { route: PageRoute; param: string } {
   if (typeof window === 'undefined') return { route: 'home', param: '' };
@@ -60,6 +62,14 @@ function AppContent() {
   });
   const [cardModalArticle, setCardModalArticle] = useState<Article | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [isSubscribed, setIsSubscribed] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('dk_yt_subscribed') === 'true';
+  });
+  const [subscribeToast, setSubscribeToast] = useState<string | null>(null);
+  const [showNotifPrompt, setShowNotifPrompt] = useState(false);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [liveToastArticle, setLiveToastArticle] = useState<Article | null>(null);
 
   const {
     user,
@@ -68,6 +78,7 @@ function AppContent() {
     adSlots,
     settings,
     updateUserProfile,
+    subscribeNewsletter,
     trackAnalyticsEvent,
   } = useFirebase();
 
@@ -82,9 +93,118 @@ function AppContent() {
   } = useLanguage();
 
   const lastTrackedRouteRef = useRef<string>('');
+  const seenArticleIdsRef = useRef<Set<string> | null>(null);
+  const liveToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const subscribeToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Show notification permission alert card ("হ্যাঁ" / "না") once for first-time website visitors
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (route === 'admin' || route === 'epaper') {
+      setShowNotifPrompt(false);
+      return;
+    }
+    if (!('Notification' in window)) return;
+    if (Notification.permission !== 'default') return;
+    if (localStorage.getItem('dk_notif_prompt_decision')) return;
+
+    const timer = window.setTimeout(() => {
+      setShowNotifPrompt(true);
+    }, 1100);
+    return () => window.clearTimeout(timer);
+  }, [route]);
+
+  const handleNotifPromptYes = async () => {
+    try {
+      localStorage.setItem('dk_notif_prompt_decision', 'yes');
+    } catch {
+      // ignore storage errors
+    }
+    setShowNotifPrompt(false);
+
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission === 'granted') {
+        localStorage.setItem('dk_browser_notif_enabled', 'true');
+        new Notification('দেশকথন লাইভ নোটিফিকেশন চালু হয়েছে', {
+          body: 'নতুন সংবাদ প্রকাশিত হওয়ার সাথে সাথেই আপনি নোটিফিকেশন পাবেন।',
+          icon: '/logo.png',
+        });
+      } else {
+        localStorage.setItem('dk_browser_notif_enabled', 'false');
+      }
+    } catch {
+      // ignore Notification permission errors
+    }
+  };
+
+  const handleNotifPromptNo = () => {
+    try {
+      localStorage.setItem('dk_notif_prompt_decision', 'no');
+      localStorage.setItem('dk_browser_notif_enabled', 'false');
+    } catch {
+      // ignore storage errors
+    }
+    setShowNotifPrompt(false);
+  };
+
+  const handleToggleSubscribe = () => {
+    const next = !isSubscribed;
+    setIsSubscribed(next);
+    try {
+      localStorage.setItem('dk_yt_subscribed', String(next));
+    } catch {
+      // ignore storage errors
+    }
+
+    const emailCandidate =
+      user?.email?.trim().toLowerCase() ||
+      (typeof window !== 'undefined'
+        ? (localStorage.getItem('dk_subscribed_email') || '').trim().toLowerCase()
+        : '');
+
+    if (next) {
+      if (emailCandidate) {
+        try {
+          localStorage.setItem('dk_subscribed_email', emailCandidate);
+        } catch {
+          // ignore
+        }
+        void subscribeNewsletter(emailCandidate).catch(() => {});
+        void fetch('/api/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: emailCandidate }),
+        }).catch(() => {});
+      }
+      setSubscribeToast('দেশকথন সাবস্ক্রাইব করা হয়েছে');
+    } else {
+      if (emailCandidate) {
+        void fetch('/api/unsubscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: emailCandidate }),
+        }).catch(() => {});
+      }
+      setSubscribeToast('সাবস্ক্রিপশন বাতিল করা হয়েছে');
+    }
+
+    if (subscribeToastTimerRef.current) clearTimeout(subscribeToastTimerRef.current);
+    subscribeToastTimerRef.current = setTimeout(() => {
+      setSubscribeToast(null);
+    }, 3000);
+  };
 
   const categories = INITIAL_CATEGORIES;
-  const breakingNews = INITIAL_BREAKING_NEWS;
+  const breakingNews = useMemo(() => getAutoBreakingItems(articles, nowMs), [articles, nowMs]);
   const sections = INITIAL_HOMEPAGE_SECTIONS;
 
   const displayArticles = useMemo(() => {
@@ -120,13 +240,23 @@ function AppContent() {
   );
 
   useEffect(() => {
-    if (typeof document !== 'undefined') {
-      document.title =
-        lang !== 'bn'
-          ? `${displaySettings.siteName || 'DeshKothon'} | ${displaySettings.tagline || 'Truth with the People'}`
-          : `${settings.siteName || 'দেশকথন'} | ${settings.tagline || 'সত্যের সাথে মানুষের কথা'}`;
-    }
-  }, [lang, displaySettings.siteName, displaySettings.tagline, settings.siteName, settings.tagline]);
+    const activeArticle =
+      route === 'article'
+        ? displayArticles.find((a) => a.slug === param || a.id === param) || displayArticles[0]
+        : undefined;
+    const activeCategory =
+      route === 'category'
+        ? displayCategories.find((c) => c.slug === param || c.id === param)
+        : undefined;
+
+    applyPageSeoMeta({
+      route,
+      lang,
+      article: activeArticle,
+      category: activeCategory,
+      settings: lang !== 'bn' ? displaySettings : settings,
+    });
+  }, [route, param, lang, displayArticles, displayCategories, displaySettings, settings]);
 
   useEffect(() => {
     if (typeof userAccount?.darkMode === 'boolean') {
@@ -161,6 +291,25 @@ function AppContent() {
       setParam(next.param);
     };
     window.addEventListener('popstate', onPopState);
+
+    try {
+      const url = new URL(window.location.href);
+      const unsubToken = url.searchParams.get('unsubscribe');
+      if (unsubToken) {
+        void fetch('/api/unsubscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: unsubToken }),
+        }).finally(() => {
+          localStorage.removeItem('dk_subscribed_email');
+        });
+        url.searchParams.delete('unsubscribe');
+        window.history.replaceState(null, '', url.pathname + url.search);
+      }
+    } catch {
+      // ignore
+    }
+
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
@@ -185,6 +334,84 @@ function AppContent() {
       });
     }
   }, [route, param, articles, trackAnalyticsEvent]);
+
+  // Live Browser Notification + in-app toast alert whenever new articles are published
+  useEffect(() => {
+    if (articles.length === 0) return;
+
+    if (seenArticleIdsRef.current === null) {
+      let persistedIds: string[] = [];
+      try {
+        const raw = localStorage.getItem('dk_notified_article_ids');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) persistedIds = parsed.map(String);
+        }
+      } catch {
+        // ignore storage parse failure
+      }
+      const initialSet = new Set<string>([...persistedIds, ...articles.map((a) => a.id)]);
+      seenArticleIdsRef.current = initialSet;
+      try {
+        localStorage.setItem('dk_notified_article_ids', JSON.stringify(Array.from(initialSet).slice(-120)));
+      } catch {
+        // ignore quota errors
+      }
+      return;
+    }
+
+    const seen = seenArticleIdsRef.current;
+    const newlyPublished = articles.filter(
+      (a) => a.status === 'published' && !seen.has(a.id)
+    );
+    if (newlyPublished.length === 0) return;
+
+    newlyPublished.forEach((a) => seen.add(a.id));
+    try {
+      localStorage.setItem('dk_notified_article_ids', JSON.stringify(Array.from(seen).slice(-120)));
+    } catch {
+      // ignore quota errors
+    }
+
+    const latestNew = newlyPublished[0];
+    if (route !== 'admin') {
+      setLiveToastArticle(latestNew);
+      if (liveToastTimerRef.current) clearTimeout(liveToastTimerRef.current);
+      liveToastTimerRef.current = setTimeout(() => {
+        setLiveToastArticle(null);
+      }, 9500);
+    }
+
+    if (
+      typeof window !== 'undefined' &&
+      'Notification' in window &&
+      Notification.permission === 'granted' &&
+      localStorage.getItem('dk_browser_notif_enabled') !== 'false'
+    ) {
+      newlyPublished.slice(0, 2).forEach((art) => {
+        try {
+          const notif = new Notification(`দেশকথন · ${art.categoryName || 'নতুন সংবাদ'}`, {
+            body: art.title,
+            icon: art.featuredImage || '/logo.png',
+            tag: `deshkothon-${art.id}`,
+          });
+          notif.onclick = () => {
+            window.focus();
+            setRoute('article');
+            setParam(art.slug || art.id);
+            try {
+              window.history.pushState(null, '', `/article/${encodeURIComponent(art.slug || art.id)}`);
+            } catch {
+              // ignore
+            }
+            notif.close();
+          };
+        } catch {
+          // ignore Notification constructor errors in restricted browsers
+        }
+      });
+    }
+  }, [articles, route]);
 
   const handleNavigate = (nextRoute: PageRoute, nextParam = '') => {
     setRoute(nextRoute);
@@ -376,6 +603,8 @@ function AppContent() {
               adSlots={displayAdSlots}
               settings={displaySettings}
               onOpenAuth={() => setAuthModalOpen(true)}
+              isSubscribed={isSubscribed}
+              onToggleSubscribe={handleToggleSubscribe}
             />
             <BreakingTicker
               items={displayBreakingNews}
@@ -386,6 +615,38 @@ function AppContent() {
         )}
         <main>{renderMainContent()}</main>
       </div>
+
+      {liveToastArticle && route !== 'epaper' && (
+        <div className="fixed top-20 right-4 z-[90] max-w-sm w-[calc(100%-2rem)] bg-white dark:bg-stone-900 border-l-4 border-rose-700 shadow-2xl rounded-xs p-3.5 flex items-start gap-3 animate-in fade-in slide-in-from-right-4">
+          <div className="w-8 h-8 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 flex items-center justify-center shrink-0">
+            <BellRing className="w-4 h-4 animate-pulse" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400 block">
+              নতুন সংবাদ প্রকাশিত · {liveToastArticle.categoryName}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                const target = liveToastArticle;
+                setLiveToastArticle(null);
+                handleNavigate('article', target.slug || target.id);
+              }}
+              className="text-left text-xs font-bold font-serif text-stone-900 dark:text-stone-100 hover:text-rose-800 dark:hover:text-rose-400 line-clamp-2 mt-0.5 cursor-pointer"
+            >
+              {liveToastArticle.title}
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLiveToastArticle(null)}
+            aria-label="বন্ধ করুন"
+            className="p-1 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {route !== 'epaper' && (
         <>
@@ -413,6 +674,53 @@ function AppContent() {
             onOpenAuth={() => setAuthModalOpen(true)}
           />
         </>
+      )}
+
+      {showNotifPrompt && route !== 'epaper' && (
+        <div
+          role="dialog"
+          aria-label="নোটিফিকেশন অনুমতি"
+          className="fixed top-20 right-4 z-[95] max-w-sm w-[calc(100%-2rem)] bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 border-l-4 border-l-rose-800 shadow-2xl rounded-xs p-3.5 animate-in fade-in slide-in-from-right-4"
+        >
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-400 flex items-center justify-center shrink-0">
+              <BellRing className="w-4 h-4" />
+            </div>
+            <div className="min-w-0 flex-1 space-y-2">
+              <div>
+                <p className="text-xs font-bold text-stone-900 dark:text-stone-100">
+                  দেশকথন সংবাদ নোটিফিকেশন
+                </p>
+                <p className="text-[11px] text-stone-600 dark:text-stone-300 mt-0.5 leading-snug">
+                  নতুন সংবাদ প্রকাশিত হলেই আপনার ব্রাউজারে লাইভ নোটিফিকেশন পেতে চান?
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleNotifPromptYes()}
+                  className="px-4 py-1.5 rounded bg-rose-900 hover:bg-rose-800 text-white text-xs font-bold cursor-pointer transition-colors"
+                >
+                  হ্যাঁ
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNotifPromptNo}
+                  className="px-4 py-1.5 rounded bg-stone-200 dark:bg-stone-800 hover:bg-stone-300 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200 text-xs font-bold cursor-pointer transition-colors"
+                >
+                  না
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {subscribeToast && route !== 'epaper' && (
+        <div className="fixed bottom-16 right-4 z-[92] bg-stone-900 dark:bg-stone-800 text-white px-3.5 py-2 rounded shadow-xl border border-stone-700 flex items-center gap-2 text-xs font-semibold">
+          <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <span>{subscribeToast}</span>
+        </div>
       )}
 
       <AuthModal

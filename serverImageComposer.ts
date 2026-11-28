@@ -31,8 +31,21 @@ export interface EditorialVisualSpec {
   categoryName: string;
   seedText: string;
   outputDir: string;
+  seoSlug?: string;
   imageSearchQueries?: string[];
   customColors?: CustomPaletteHex;
+}
+
+function buildSeoFilePrefix(rawSlug: string | undefined, queries: string[]): string {
+  const candidate = (rawSlug || queries[0] || 'deshkothon-news')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 48);
+  return candidate && /^[a-z0-9-]+$/.test(candidate) ? candidate : 'deshkothon-news';
 }
 
 interface Palette {
@@ -188,7 +201,8 @@ interface WikimediaCandidate {
 async function tryFetchUnusedWikimediaPhoto(
   queries: string[],
   outputDir: string,
-  seedBytes: Buffer
+  seedBytes: Buffer,
+  seoPrefix: string
 ): Promise<{ filename: string; publicPath: string; photographer: string } | null> {
   const { usedPageIds } = readUsedMediaLedger(outputDir);
   const usedSet = new Set<number>(usedPageIds);
@@ -287,7 +301,7 @@ async function tryFetchUnusedWikimediaPhoto(
         const downloaded = await fetchBinarySafe(chosen.thumburl);
         if (!downloaded) continue;
 
-        const filename = `news-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${downloaded.ext}`;
+        const filename = `${seoPrefix}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}.${downloaded.ext}`;
         const targetPath = path.resolve(outputDir, filename);
         if (!targetPath.startsWith(path.resolve(outputDir) + path.sep)) {
           continue;
@@ -520,7 +534,13 @@ export async function composeEditorialImage(spec: EditorialVisualSpec): Promise<
     ...(spec.imageSearchQueries || []),
     ...(FALLBACK_QUERY_BY_SCENE[spec.sceneType] || []),
   ];
-  const photoHit = await tryFetchUnusedWikimediaPhoto(candidateQueries, spec.outputDir, seedBytes);
+  const seoPrefix = buildSeoFilePrefix(spec.seoSlug, candidateQueries);
+  const photoHit = await tryFetchUnusedWikimediaPhoto(
+    candidateQueries,
+    spec.outputDir,
+    seedBytes,
+    seoPrefix
+  );
   if (photoHit) {
     return photoHit;
   }
@@ -561,7 +581,7 @@ export async function composeEditorialImage(spec: EditorialVisualSpec): Promise<
   <text x="1156" y="642" text-anchor="end" fill="#ffffff" fill-opacity="0.55" font-family="sans-serif" font-size="16" font-weight="600">DESHKOTHON EDITORIAL GRAPHIC</text>
 </svg>`;
 
-  const filename = `news-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.svg`;
+  const filename = `${seoPrefix}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}.svg`;
   const targetPath = path.resolve(spec.outputDir, filename);
   if (!targetPath.startsWith(path.resolve(spec.outputDir) + path.sep)) {
     throw new Error('Invalid image output path.');

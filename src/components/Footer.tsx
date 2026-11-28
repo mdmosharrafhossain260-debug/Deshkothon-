@@ -32,11 +32,26 @@ export function Footer({ settings, adSlots, onNavigate, onOpenAuth }: FooterProp
 
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) return;
+    const trimmed = email.trim().toLowerCase();
+    if (!trimmed) return;
+    try {
+      await fetch('/api/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: trimmed }),
+      });
+    } catch {
+      // ignore network error and still persist locally/Firestore
+    }
     if (user) {
-      await subscribeNewsletter(email.trim());
+      await subscribeNewsletter(trimmed).catch(() => {});
     } else {
-      saveSubscriber(email.trim());
+      saveSubscriber(trimmed);
+    }
+    try {
+      localStorage.setItem('dk_subscribed_email', trimmed);
+    } catch {
+      // ignore
     }
     setSubscribed(true);
     setEmail('');

@@ -63,6 +63,7 @@ import {
   markLocalEventsSynced,
   saveLocalAnalyticsEvent,
 } from '../utils/analyticsTracker';
+import { autoEnrichArticleSeo } from '../utils/seoMeta';
 
 // Revenue model constants: ৳500 gross per 1,000 article views (70% Contributor = ৳350, 30% Website = ৳150)
 export const GROSS_REVENUE_PER_1000_VIEWS = 500;
@@ -716,19 +717,34 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     const docRef = doc(db, 'articles', id);
     const existingSnap = await getDoc(docRef);
 
-    const tags = Array.isArray(input.tags)
-      ? input.tags.map((t) => clampStr(t, 60)).filter(Boolean).slice(0, 15)
-      : [];
+    const seoEnriched = autoEnrichArticleSeo({
+      id,
+      title: input.title,
+      subTitle: input.subTitle,
+      excerpt: input.excerpt,
+      content: input.content,
+      categoryId: cat.id,
+      categoryName: input.categoryName || cat.name,
+      slug: input.slug,
+      featuredImage: input.featuredImage,
+      imageCaption: input.imageCaption,
+      tags: Array.isArray(input.tags) ? input.tags : undefined,
+    });
+
+    const tags = seoEnriched.tags
+      .map((t) => clampStr(t, 60))
+      .filter(Boolean)
+      .slice(0, 15);
 
     const payload = {
       id,
       title: clampStr(input.title, 300),
       subTitle: clampStr(input.subTitle, 300),
-      slug: clampStr(input.slug || `${id}-${input.title.slice(0, 40).replace(/\s+/g, '-')}`, 200),
-      excerpt: clampStr(input.excerpt || input.content.slice(0, 220), 1000),
+      slug: clampStr(seoEnriched.slug, 200),
+      excerpt: clampStr(seoEnriched.excerpt, 1000),
       content: clampStr(input.content, 30000),
       featuredImage: clampStr(input.featuredImage || '/default-article.png', 500),
-      imageCaption: clampStr(input.imageCaption, 400),
+      imageCaption: clampStr(seoEnriched.imageCaption, 400),
       imagePhotographer: clampStr(input.imagePhotographer || 'দেশকথন ডেস্ক', 120),
       categoryId: clampStr(cat.id, 64),
       categoryName: clampStr(input.categoryName || cat.name, 120),
@@ -759,6 +775,9 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
 
     return {
       ...payload,
+      seoTitle: input.seoTitle || seoEnriched.seoTitle,
+      seoDescription: input.seoDescription || seoEnriched.seoDescription,
+      imageAlt: input.imageAlt || seoEnriched.imageAlt,
       createdAt: undefined,
       updatedAt: nowIso,
     } as unknown as Article;

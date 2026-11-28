@@ -9,10 +9,35 @@ import {
   checkRecentPostsForWebsitesBatch,
 } from './serverRecentPosts.ts';
 import { rewriteAndPrepareNewsPost } from './serverNewsPublisher.ts';
+import {
+  getSubscriptionStats,
+  notifySubscribersOfArticle,
+  subscribeEmail,
+  unsubscribeSubscriber,
+  verifyAdminFirebaseToken,
+} from './serverNewsletter.ts';
+import {
+  buildImageSitemapXml,
+  buildRssFeedXml,
+  buildSitemapXml,
+  readGoogleSubmissions,
+  submitArticlesToGoogleServices,
+  upsertRecentSeoArticles,
+  type SeoArticleInput,
+} from './serverSeo.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const GENERATED_MEDIA_DIR = path.resolve(__dirname, 'generated-media');
+const ADMIN_EMAIL = 'mdmosharrafhossain260@gmail.com';
+const FIREBASE_WEB_CONFIG = (() => {
+  try {
+    const raw = fs.readFileSync(path.resolve(__dirname, 'firebase-applet-config.json'), 'utf-8');
+    return JSON.parse(raw) as { apiKey?: string };
+  } catch {
+    return {};
+  }
+})();
 
 const TARGET_LANG_NAMES: Record<string, string> = {
   en: 'English',
@@ -523,6 +548,313 @@ async function startServer() {
       const msg =
         err instanceof Error ? err.message : 'সংবাদটি রি-রাইট ও ছবি তৈরি করা সম্ভব হয়নি।';
       return res.status(400).json({ error: msg });
+    }
+  });
+
+  app.get('/api/subscribe/status', (_req, res) => {
+    try {
+      return res.json(getSubscriptionStats(GENERATED_MEDIA_DIR));
+    } catch {
+      return res.json({ subscriberCount: 0, smtpConfigured: false });
+    }
+  });
+
+  app.post('/api/subscribe', (req, res) => {
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const now = Date.now();
+    const lastReq = recentPostRateMap.get(`sub:${clientIp}`) || 0;
+    if (now - lastReq < 1200) {
+      return res.status(429).json({ error: 'অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।' });
+    }
+    recentPostRateMap.set(`sub:${clientIp}`, now);
+
+    const outcome = subscribeEmail(GENERATED_MEDIA_DIR, req.body?.email);
+    if (!outcome.ok) {
+      return res.status(400).json({ error: outcome.error });
+    }
+    return res.json({
+      ok: true,
+      alreadySubscribed: outcome.alreadySubscribed,
+      totalSubscribers: outcome.totalSubscribers,
+    });
+  });
+
+  app.post('/api/unsubscribe', (req, res) => {
+    const removed = unsubscribeSubscriber(GENERATED_MEDIA_DIR, {
+      email: req.body?.email,
+      token: req.body?.token,
+    });
+    return res.json({ ok: true, removed });
+  });
+
+  app.post('/api/notify-subscribers', async (req, res) => {
+    try {
+      const authCheck = await verifyAdminFirebaseToken(
+        req.headers.authorization,
+        FIREBASE_WEB_CONFIG.apiKey || '',
+        ADMIN_EMAIL
+      );
+      if (!authCheck.ok) {
+        return res.status(authCheck.status).json({ error: authCheck.error });
+      }
+
+      const rawArt = (req.body?.article && typeof req.body.article === 'object'
+        ? req.body.article
+        : req.body) as Record<string, unknown>;
+      const id = typeof rawArt?.id === 'string' ? rawArt.id.trim().slice(0, 128) : '';
+      const title = typeof rawArt?.title === 'string' ? rawArt.title.trim().slice(0, 300) : '';
+      const slug = typeof rawArt?.slug === 'string' ? rawArt.slug.trim().slice(0, 220) : id;
+      const excerpt = typeof rawArt?.excerpt === 'string' ? rawArt.excerpt.trim().slice(0, 1000) : '';
+      const categoryName =
+        typeof rawArt?.categoryName === 'string' ? rawArt.categoryName.trim().slice(0, 120) : 'সংবাদ';
+      const featuredImage =
+        typeof rawArt?.featuredImage === 'string' ? rawArt.featuredImage.trim().slice(0, 500) : '';
+      const imageCaption =
+        typeof rawArt?.imageCaption === 'string' ? rawArt.imageCaption.trim().slice(0, 400) : '';
+      const imageAlt =
+        typeof rawArt?.imageAlt === 'string' ? rawArt.imageAlt.trim().slice(0, 250) : '';
+      const seoTitle =
+        typeof rawArt?.seoTitle === 'string' ? rawArt.seoTitle.trim().slice(0, 120) : '';
+      const seoDescription =
+        typeof rawArt?.seoDescription === 'string'
+          ? rawArt.seoDescription.trim().slice(0, 300)
+          : '';
+      const tags = Array.isArray(rawArt?.tags)
+        ? rawArt.tags.map((t) => String(t).trim().slice(0, 60)).filter(Boolean).slice(0, 10)
+        : [];
+      const publishedAt =
+        typeof rawArt?.publishedAt === 'string' && rawArt.publishedAt.trim()
+          ? rawArt.publishedAt.trim().slice(0, 64)
+          : new Date().toISOString();
+
+      if (!id || !title) {
+        return res.status(400).json({ error: 'সংবাদের আইডি এবং শিরোনাম প্রয়োজন।' });
+      }
+
+      const reqOrigin =
+        typeof req.headers.origin === 'string' && /^https?:\/\//i.test(req.headers.origin)
+          ? req.headers.origin
+          : '';
+      const appBaseUrl = process.env.APP_URL || reqOrigin || 'https://deshkothon.vercel.app';
+
+      const seoInput: SeoArticleInput = {
+        id,
+        title,
+        slug: slug || id,
+        categoryName,
+        publishedAt,
+        excerpt,
+        featuredImage,
+        imageCaption,
+        imageAlt,
+        seoTitle,
+        seoDescription,
+        tags,
+      };
+
+      const [result, seoRes] = await Promise.all([
+        notifySubscribersOfArticle(
+          GENERATED_MEDIA_DIR,
+          { id, title, slug, excerpt, categoryName, featuredImage },
+          appBaseUrl
+        ),
+        submitArticlesToGoogleServices(GENERATED_MEDIA_DIR, [seoInput], appBaseUrl).catch(() => null),
+      ]);
+
+      return res.json({
+        ...result,
+        seoAutoSubmitted: Boolean(seoRes),
+        googleSubmission: seoRes?.submitted?.[0] || null,
+        allSubmissions: readGoogleSubmissions(GENERATED_MEDIA_DIR),
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'নোটিফিকেশন পাঠানো সম্ভব হয়নি।';
+      return res.status(500).json({ error: msg });
+    }
+  });
+
+  const resolveRequestBaseUrl = (req: express.Request): string => {
+    const reqOrigin =
+      typeof req.headers.origin === 'string' && /^https?:\/\//i.test(req.headers.origin)
+        ? req.headers.origin
+        : '';
+    return process.env.APP_URL || reqOrigin || 'https://deshkothon.vercel.app';
+  };
+
+  app.get('/robots.txt', (req, res) => {
+    const base = resolveRequestBaseUrl(req).replace(/\/+$/, '');
+    res.type('text/plain; charset=utf-8');
+    return res.send(
+      `User-agent: *\nAllow: /\n\nSitemap: ${base}/sitemap.xml\nSitemap: ${base}/news-sitemap.xml\nSitemap: ${base}/image-sitemap.xml\n`
+    );
+  });
+
+  app.get('/sitemap.xml', (req, res) => {
+    res.type('application/xml; charset=utf-8');
+    return res.send(buildSitemapXml(GENERATED_MEDIA_DIR, resolveRequestBaseUrl(req), false));
+  });
+
+  app.get('/news-sitemap.xml', (req, res) => {
+    res.type('application/xml; charset=utf-8');
+    return res.send(buildSitemapXml(GENERATED_MEDIA_DIR, resolveRequestBaseUrl(req), true));
+  });
+
+  app.get('/image-sitemap.xml', (req, res) => {
+    res.type('application/xml; charset=utf-8');
+    return res.send(buildImageSitemapXml(GENERATED_MEDIA_DIR, resolveRequestBaseUrl(req)));
+  });
+
+  app.get('/feed.xml', (req, res) => {
+    res.type('application/rss+xml; charset=utf-8');
+    return res.send(buildRssFeedXml(GENERATED_MEDIA_DIR, resolveRequestBaseUrl(req)));
+  });
+
+  app.get('/api/seo/submissions', async (req, res) => {
+    try {
+      const authCheck = await verifyAdminFirebaseToken(
+        req.headers.authorization,
+        FIREBASE_WEB_CONFIG.apiKey || '',
+        ADMIN_EMAIL
+      );
+      if (!authCheck.ok) {
+        return res.status(authCheck.status).json({ error: authCheck.error });
+      }
+      return res.json({
+        submissions: readGoogleSubmissions(GENERATED_MEDIA_DIR),
+        indexingApiConfigured: Boolean(process.env.GOOGLE_INDEXING_ACCESS_TOKEN?.trim()),
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'এসইও সাবমিশন তথ্য পাওয়া যায়নি।';
+      return res.status(500).json({ error: msg });
+    }
+  });
+
+  app.post('/api/seo/sync', async (req, res) => {
+    try {
+      const authCheck = await verifyAdminFirebaseToken(
+        req.headers.authorization,
+        FIREBASE_WEB_CONFIG.apiKey || '',
+        ADMIN_EMAIL
+      );
+      if (!authCheck.ok) {
+        return res.status(authCheck.status).json({ error: authCheck.error });
+      }
+      const rawList = Array.isArray(req.body?.articles) ? req.body.articles : [];
+      const items: SeoArticleInput[] = [];
+      for (const item of rawList.slice(0, 120)) {
+        if (!item || typeof item !== 'object') continue;
+        const obj = item as Record<string, unknown>;
+        const id = typeof obj.id === 'string' ? obj.id.trim().slice(0, 128) : '';
+        const title = typeof obj.title === 'string' ? obj.title.trim().slice(0, 300) : '';
+        if (!id || !title) continue;
+        items.push({
+          id,
+          title,
+          slug: typeof obj.slug === 'string' && obj.slug.trim() ? obj.slug.trim().slice(0, 220) : id,
+          categoryName:
+            typeof obj.categoryName === 'string' ? obj.categoryName.trim().slice(0, 120) : 'সংবাদ',
+          publishedAt:
+            typeof obj.publishedAt === 'string' ? obj.publishedAt.trim().slice(0, 64) : undefined,
+          excerpt: typeof obj.excerpt === 'string' ? obj.excerpt.trim().slice(0, 1000) : '',
+          featuredImage:
+            typeof obj.featuredImage === 'string' ? obj.featuredImage.trim().slice(0, 500) : '',
+          imageCaption:
+            typeof obj.imageCaption === 'string' ? obj.imageCaption.trim().slice(0, 400) : '',
+          imageAlt: typeof obj.imageAlt === 'string' ? obj.imageAlt.trim().slice(0, 250) : '',
+          tags: Array.isArray(obj.tags)
+            ? obj.tags.map((t) => String(t).trim().slice(0, 60)).filter(Boolean).slice(0, 10)
+            : [],
+        });
+      }
+      upsertRecentSeoArticles(GENERATED_MEDIA_DIR, items);
+      return res.json({ ok: true, syncedCount: items.length });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'এসইও সিঙ্ক করা সম্ভব হয়নি।';
+      return res.status(500).json({ error: msg });
+    }
+  });
+
+  app.post('/api/seo/submit-news', async (req, res) => {
+    try {
+      const authCheck = await verifyAdminFirebaseToken(
+        req.headers.authorization,
+        FIREBASE_WEB_CONFIG.apiKey || '',
+        ADMIN_EMAIL
+      );
+      if (!authCheck.ok) {
+        return res.status(authCheck.status).json({ error: authCheck.error });
+      }
+
+      const rawList = Array.isArray(req.body?.articles)
+        ? req.body.articles
+        : req.body?.article
+          ? [req.body.article]
+          : [];
+
+      if (rawList.length === 0) {
+        return res.status(400).json({ error: 'সাবমিট করার জন্য কমপক্ষে একটি সংবাদ নির্বাচন করুন।' });
+      }
+
+      const validated: SeoArticleInput[] = [];
+      for (const item of rawList.slice(0, 30)) {
+        if (!item || typeof item !== 'object') continue;
+        const obj = item as Record<string, unknown>;
+        const id = typeof obj.id === 'string' ? obj.id.trim().slice(0, 128) : '';
+        const title = typeof obj.title === 'string' ? obj.title.trim().slice(0, 300) : '';
+        const slug = typeof obj.slug === 'string' ? obj.slug.trim().slice(0, 220) : id;
+        const categoryName =
+          typeof obj.categoryName === 'string' ? obj.categoryName.trim().slice(0, 120) : 'সংবাদ';
+        const excerpt = typeof obj.excerpt === 'string' ? obj.excerpt.trim().slice(0, 1000) : '';
+        const publishedAt =
+          typeof obj.publishedAt === 'string' && obj.publishedAt.trim()
+            ? obj.publishedAt.trim().slice(0, 64)
+            : new Date().toISOString();
+        const featuredImage =
+          typeof obj.featuredImage === 'string' ? obj.featuredImage.trim().slice(0, 500) : '';
+        const imageCaption =
+          typeof obj.imageCaption === 'string' ? obj.imageCaption.trim().slice(0, 400) : '';
+        const imageAlt =
+          typeof obj.imageAlt === 'string' ? obj.imageAlt.trim().slice(0, 250) : '';
+        const tags = Array.isArray(obj.tags)
+          ? obj.tags.map((t) => String(t).trim().slice(0, 60)).filter(Boolean).slice(0, 10)
+          : [];
+
+        if (!id || !title) continue;
+
+        validated.push({
+          id,
+          title,
+          slug: slug || id,
+          categoryName,
+          publishedAt,
+          excerpt,
+          featuredImage,
+          imageCaption,
+          imageAlt,
+          tags,
+        });
+      }
+
+      if (validated.length === 0) {
+        return res.status(400).json({
+          error: 'সাবমিট করার জন্য বৈধ সংবাদ তথ্য পাওয়া যায়নি।',
+        });
+      }
+
+      const result = await submitArticlesToGoogleServices(
+        GENERATED_MEDIA_DIR,
+        validated,
+        resolveRequestBaseUrl(req)
+      );
+
+      return res.json({
+        ok: true,
+        ...result,
+        allSubmissions: readGoogleSubmissions(GENERATED_MEDIA_DIR),
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Google-এ সাবমিট করা সম্ভব হয়নি।';
+      return res.status(500).json({ error: msg });
     }
   });
 

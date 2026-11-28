@@ -508,7 +508,8 @@ export function ArticleDetail({
               <div className="w-full aspect-16/9 rounded-xs overflow-hidden bg-stone-100 dark:bg-stone-800">
                 <NewsImage
                   src={article.featuredImage}
-                  alt={article.title}
+                  alt={article.imageAlt || article.imageCaption || `${article.title} — ${article.categoryName}`}
+                  title={article.title}
                   className="w-full h-full object-cover"
                 />
               </div>

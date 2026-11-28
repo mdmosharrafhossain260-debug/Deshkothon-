@@ -31,7 +31,11 @@ export interface RewritePublishPrepResult {
   tags: string[];
   imageUrl: string;
   imageCaption: string;
+  imageAlt: string;
   imagePhotographer: string;
+  seoTitle: string;
+  seoDescription: string;
+  seoSlug: string;
   readingTimeMinutes: number;
   resolvedSourceUrl: string;
 }
@@ -118,7 +122,8 @@ export async function rewriteAndPrepareNewsPost(
     `৬. visualScene হিসেবে নিচের যেকোনো একটি নির্বাচন করুন: parliament, cityscape, economy, diplomacy, stadium, court, tech, campus, hospital, nature, newsroom।\n` +
     `৭. visualMood হিসেবে বেছে নিন: serious, hopeful, urgent, analytical।\n` +
     `৮. imageSearchQueries-এ এই নির্দিষ্ট সংবাদের মূল বিষয়বস্তুর সাথে মিল রেখে ৩টি সুনির্দিষ্ট ইংরেজি বাস্তব আলোকচিত্র (photograph) সার্চ শব্দগুচ্ছ দিন (যেমন: "dhaka metro rail station", "bangladesh cricket team stadium", "chattogram seaport cargo ship", "bangladesh flood river boat")—কখনোই "logo", "icon" বা বিমূর্ত শব্দ দেবেন না।\n` +
-    `৯. customColors-এ সংবাদের মেজাজের সাথে মানানসই ৪টি আলাদা #RRGGBB হেক্স রঙ দিন (bgStart, bgMid, bgEnd গাঢ় রঙ এবং accent উজ্জ্বল রঙ)।\n\n` +
+    `৯. customColors-এ সংবাদের মেজাজের সাথে মানানসই ৪টি আলাদা #RRGGBB হেক্স রঙ দিন (bgStart, bgMid, bgEnd গাঢ় রঙ এবং accent উজ্জ্বল রঙ)।\n` +
+    `১০. SEO-র জন্য seoTitle (৫০-৬৫ অক্ষরের মধ্যে কীওয়ার্ড সমৃদ্ধ বাংলা শিরোনাম), seoDescription (১৩৫-১৬০ অক্ষরের আকর্ষণীয় সার্চ বিবরণ), imageAlt (গুগল ইমেজ র‍্যাংকিংয়ের জন্য ছবির বর্ণনামূলক বাংলা alt টেক্সট) এবং imageSeoSlug (ছবির ফাইলের নামের জন্য ২-৫ শব্দের ছোট হাতের ইংরেজি হাইফেন-যুক্ত স্লাগ, যেমন: "dhaka-metro-rail-update") অবশ্যই দিন।\n\n` +
     `উৎস তথ্য:\n${sourceMaterialLines.join('\n')}`;
 
   const candidateModels = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
@@ -130,6 +135,10 @@ export async function rewriteAndPrepareNewsPost(
     categoryId?: string;
     tags?: string[];
     imageCaption?: string;
+    imageAlt?: string;
+    imageSeoSlug?: string;
+    seoTitle?: string;
+    seoDescription?: string;
     visualScene?: string;
     visualMood?: string;
     imageSearchQueries?: string[];
@@ -161,6 +170,10 @@ export async function rewriteAndPrepareNewsPost(
                 items: { type: Type.STRING },
               },
               imageCaption: { type: Type.STRING },
+              imageAlt: { type: Type.STRING },
+              imageSeoSlug: { type: Type.STRING },
+              seoTitle: { type: Type.STRING },
+              seoDescription: { type: Type.STRING },
               visualScene: { type: Type.STRING },
               visualMood: { type: Type.STRING },
               imageSearchQueries: {
@@ -184,6 +197,10 @@ export async function rewriteAndPrepareNewsPost(
               'categoryId',
               'tags',
               'imageCaption',
+              'imageAlt',
+              'imageSeoSlug',
+              'seoTitle',
+              'seoDescription',
               'visualScene',
               'visualMood',
               'imageSearchQueries',
@@ -226,12 +243,21 @@ export async function rewriteAndPrepareNewsPost(
         .slice(0, 4)
     : [];
 
+  const cleanSeoSlugPrefix = (parsed.imageSeoSlug || imageSearchQueries[0] || matchedCat.id)
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .slice(0, 60);
+
   const generatedGraphic = await composeEditorialImage({
     sceneType,
     mood,
     categoryName: matchedCat.name,
     seedText: `${parsed.title}-${Date.now()}`,
     outputDir: input.generatedMediaDir,
+    seoSlug: cleanSeoSlugPrefix,
     imageSearchQueries,
     customColors: parsed.customColors,
   });
@@ -247,21 +273,40 @@ export async function rewriteAndPrepareNewsPost(
         .slice(0, 6)
     : [];
 
+  const cleanTitle = parsed.title.trim().slice(0, 280);
+  const cleanExcerpt = (parsed.excerpt || cleanContent.slice(0, 220)).trim().slice(0, 900);
+  const cleanCaption = (
+    parsed.imageCaption || `${cleanTitle} — ${matchedCat.name} | দেশকথন`
+  )
+    .trim()
+    .slice(0, 350);
+  const cleanImageAlt = (
+    parsed.imageAlt || `${cleanTitle} (${matchedCat.name}) — দেশকথন সংবাদচিত্র`
+  )
+    .trim()
+    .slice(0, 220);
+  const cleanSeoTitle = (
+    parsed.seoTitle || (cleanTitle.length <= 52 ? `${cleanTitle} | দেশকথন` : cleanTitle)
+  )
+    .trim()
+    .slice(0, 70);
+  const cleanSeoDesc = (parsed.seoDescription || cleanExcerpt).trim().slice(0, 160);
+
   return {
-    title: parsed.title.trim().slice(0, 280),
+    title: cleanTitle,
     subTitle: (parsed.subTitle || '').trim().slice(0, 280),
-    excerpt: (parsed.excerpt || cleanContent.slice(0, 220)).trim().slice(0, 900),
+    excerpt: cleanExcerpt,
     content: cleanContent,
     categoryId: matchedCat.id,
     categoryName: matchedCat.name,
     tags: cleanTags,
     imageUrl: generatedGraphic.publicPath,
-    imageCaption: (
-      parsed.imageCaption || `${matchedCat.name} বিষয়ক প্রতীকী সংবাদচিত্র`
-    )
-      .trim()
-      .slice(0, 350),
+    imageCaption: cleanCaption,
+    imageAlt: cleanImageAlt,
     imagePhotographer: generatedGraphic.photographer,
+    seoTitle: cleanSeoTitle,
+    seoDescription: cleanSeoDesc,
+    seoSlug: cleanSeoSlugPrefix ? `${cleanSeoSlugPrefix}-${Date.now().toString().slice(-6)}` : '',
     readingTimeMinutes,
     resolvedSourceUrl: extracted.finalUrl || input.sourceUrl,
   };

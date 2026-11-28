@@ -683,25 +683,49 @@ export function BreakingPage({
   const { ui } = useLanguage();
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <h1 className="text-3xl font-bold font-serif text-stone-900 dark:text-stone-100 border-b border-stone-200 dark:border-stone-800 pb-3">
-        {ui('সকল ব্রেকিং নিউজ', 'All Breaking News')}
-      </h1>
-      <div className="space-y-4">
-        {items.map((item) => (
-          <div
-            key={item.id}
-            onClick={() => item.articleSlug && onNavigate('article', item.articleSlug)}
-            className="p-4 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xs cursor-pointer hover:border-rose-800 transition-colors"
-          >
-            <span className="text-xs font-bold text-rose-800 block mb-1">
-              {ui('ব্রেকিং নিউজ', 'Breaking News')}
-            </span>
-            <h2 className="text-lg font-bold font-serif text-stone-900 dark:text-stone-100">
-              {item.title}
-            </h2>
-          </div>
-        ))}
+      <div className="border-b border-stone-200 dark:border-stone-800 pb-3 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-3xl font-bold font-serif text-stone-900 dark:text-stone-100">
+          {ui('সকল ব্রেকিং নিউজ', 'All Breaking News')}
+        </h1>
+        <span className="text-xs font-semibold px-2.5 py-1 rounded bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-900">
+          {ui('প্রকাশের পরবর্তী ৬ ঘণ্টা স্বয়ংক্রিয়ভাবে প্রদর্শিত হয়', 'Auto-displayed for 6 hours after publishing')}
+        </span>
       </div>
+      {items.length === 0 ? (
+        <div className="p-8 text-center bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xs text-sm text-stone-500">
+          {ui(
+            'গত ৬ ঘণ্টার মধ্যে কোনো নতুন ব্রেকিং সংবাদ প্রকাশিত হয়নি। নতুন সংবাদ পোস্ট হলেই এখানে স্বয়ংক্রিয়ভাবে দেখাবে।',
+            'No new breaking news has been published in the last 6 hours. Newly posted articles will appear here automatically.'
+          )}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {items.map((item) => (
+            <div
+              key={item.id}
+              onClick={() => item.articleSlug && onNavigate('article', item.articleSlug)}
+              className="p-4 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xs cursor-pointer hover:border-rose-800 transition-colors"
+            >
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className="text-xs font-bold text-rose-800">
+                  {ui('ব্রেকিং নিউজ', 'Breaking News')}
+                </span>
+                {item.startTime && (
+                  <span className="text-[11px] text-stone-500 font-mono">
+                    {new Date(item.startTime).toLocaleTimeString('bn-BD', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                )}
+              </div>
+              <h2 className="text-lg font-bold font-serif text-stone-900 dark:text-stone-100">
+                {item.title}
+              </h2>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

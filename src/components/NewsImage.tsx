@@ -3,10 +3,16 @@ import { useEffect, useState } from 'react';
 interface NewsImageProps {
   src?: string;
   alt: string;
+  title?: string;
   className?: string;
 }
 
-export function NewsImage({ src, alt, className = 'w-full h-full object-cover' }: NewsImageProps) {
+export function NewsImage({
+  src,
+  alt,
+  title,
+  className = 'w-full h-full object-cover',
+}: NewsImageProps) {
   const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
@@ -19,11 +25,16 @@ export function NewsImage({ src, alt, className = 'w-full h-full object-cover' }
     src.toLowerCase().includes('/logo.svg') ||
     src.toLowerCase().includes('/logo-dark.svg');
 
+  const safeAlt = (alt || 'দেশকথন সংবাদচিত্র').trim();
+  const safeTitle = (title || safeAlt).trim();
+
   if (hasError || isLogoOrEmpty) {
     return (
       <img
         src="/default-article.png"
-        alt={alt || 'DeshKothon'}
+        alt={safeAlt}
+        title={safeTitle}
+        decoding="async"
         className={className}
         loading="lazy"
       />
@@ -33,10 +44,12 @@ export function NewsImage({ src, alt, className = 'w-full h-full object-cover' }
   return (
     <img
       src={src}
-      alt={alt}
+      alt={safeAlt}
+      title={safeTitle}
       referrerPolicy="no-referrer"
       onError={() => setHasError(true)}
       loading="lazy"
+      decoding="async"
       className={className}
     />
   );

@@ -79,7 +79,11 @@ export interface AutoPublishPreparedPayload {
   tags: string[];
   featuredImage: string;
   imageCaption: string;
+  imageAlt?: string;
   imagePhotographer?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  slug?: string;
   readingTimeMinutes: number;
 }
 
@@ -663,7 +667,11 @@ export function WebsiteRecentPostsSearch({
         tags: Array.isArray(prepData.tags) ? prepData.tags : [],
         featuredImage: prepData.imageUrl,
         imageCaption: prepData.imageCaption || '',
+        imageAlt: prepData.imageAlt || '',
         imagePhotographer: prepData.imagePhotographer || 'দেশকথন ডেস্ক',
+        seoTitle: prepData.seoTitle || '',
+        seoDescription: prepData.seoDescription || '',
+        slug: prepData.seoSlug || '',
         readingTimeMinutes: Number(prepData.readingTimeMinutes || 3),
       });
 

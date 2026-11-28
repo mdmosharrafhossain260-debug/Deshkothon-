@@ -9,6 +9,7 @@ import {
   Menu,
   Moon,
   Newspaper,
+  Plus,
   Search,
   ShieldCheck,
   Sun,
@@ -31,6 +32,8 @@ interface HeaderProps {
   adSlots: AdSlot[];
   settings: SiteSettings;
   onOpenAuth: () => void;
+  isSubscribed: boolean;
+  onToggleSubscribe: () => void;
 }
 
 export function Header({
@@ -42,14 +45,15 @@ export function Header({
   adSlots,
   settings,
   onOpenAuth,
+  isSubscribed,
+  onToggleSubscribe,
 }: HeaderProps) {
   const { user, userAccount, isAdmin } = useFirebase();
-  const { lang, languages, setLanguage, ui, t } = useLanguage();
+  const { lang, ui, t } = useLanguage();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
-  const [translateOpen, setTranslateOpen] = useState(false);
   const [hoveredCatId, setHoveredCatId] = useState<string | null>(null);
   const [expandedMobileCatId, setExpandedMobileCatId] = useState<string | null>(null);
   const [mobileDateOpen, setMobileDateOpen] = useState(false);
@@ -126,9 +130,6 @@ export function Header({
       }
       if (target && !target.closest('.group-more-nav')) {
         setMoreOpen(false);
-      }
-      if (target && !target.closest('.group-translate-menu')) {
-        setTranslateOpen(false);
       }
       if (target && !target.closest('.mobile-date-popover')) {
         setMobileDateOpen(false);
@@ -466,51 +467,21 @@ export function Header({
               </button>
             </div>
 
-            <div className="relative group-translate-menu">
-              <button
-                type="button"
-                onClick={() => setTranslateOpen((prev) => !prev)}
-                className="px-2 py-0.5 rounded border border-rose-800/35 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 text-[10.5px] font-bold whitespace-nowrap cursor-pointer"
-                aria-expanded={translateOpen}
-                aria-label="Translate"
-                title="Translate"
-              >
-                <span>Translate</span>
-              </button>
-
-              {translateOpen && !isScrolled && (
-                <div className="absolute right-0 top-full mt-1.5 w-52 max-h-80 overflow-y-auto z-50 bg-white dark:bg-[#151821] border border-stone-200 dark:border-stone-700 rounded-md shadow-xl py-1">
-                  {languages.map((item) => {
-                    const isSelected = lang === item.code;
-                    return (
-                      <button
-                        key={item.code}
-                        type="button"
-                        onClick={() => {
-                          setLanguage(item.code);
-                          setTranslateOpen(false);
-                        }}
-                        className={`w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 font-bold'
-                            : 'text-stone-800 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800'
-                        }`}
-                      >
-                        <span className="truncate">
-                          {item.label}
-                          {item.nativeLabel !== item.label ? (
-                            <span className="ml-1.5 text-[10px] text-stone-500 dark:text-stone-400">
-                              ({item.nativeLabel})
-                            </span>
-                          ) : null}
-                        </span>
-                        {isSelected && <Check className="w-3.5 h-3.5 shrink-0 text-rose-700 dark:text-rose-400" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={onToggleSubscribe}
+              aria-pressed={isSubscribed}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-bold whitespace-nowrap cursor-pointer shadow-2xs transition-colors ${
+                isSubscribed
+                  ? 'bg-stone-200 dark:bg-stone-800 text-stone-900 dark:text-stone-100 border border-stone-300 dark:border-stone-700 hover:bg-stone-300 dark:hover:bg-stone-700'
+                  : 'border border-rose-800/35 dark:border-rose-500/40 bg-[#cc0000] text-white hover:bg-[#b30000]'
+              }`}
+              aria-label={isSubscribed ? 'সাবস্ক্রাইবড' : 'সাবস্ক্রাইব'}
+              title={isSubscribed ? 'সাবস্ক্রাইব করা আছে — বাতিল করতে ক্লিক করুন' : 'দেশকথন সাবস্ক্রাইব করুন'}
+            >
+              {isSubscribed ? <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> : <Plus className="w-3 h-3" />}
+              <span>{isSubscribed ? 'সাবস্ক্রাইবড' : 'সাবস্ক্রাইব'}</span>
+            </button>
           </div>
         </div>
 
@@ -581,51 +552,21 @@ export function Header({
             </div>
 
             <div className="flex items-center gap-0.5 shrink-0">
-              <div className="relative group-translate-menu">
-                <button
-                  type="button"
-                  onClick={() => setTranslateOpen((prev) => !prev)}
-                  className="px-1.5 py-0.5 rounded border border-rose-800/35 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 text-[10.5px] font-bold whitespace-nowrap cursor-pointer mr-0.5"
-                  aria-expanded={translateOpen}
-                  aria-label="Translate"
-                  title="Translate"
-                >
-                  <span>Translate</span>
-                </button>
-
-                {translateOpen && (
-                  <div className="absolute right-0 top-full mt-1.5 w-52 max-h-80 overflow-y-auto z-50 bg-white dark:bg-[#151821] border border-stone-200 dark:border-stone-700 rounded-md shadow-xl py-1">
-                    {languages.map((item) => {
-                      const isSelected = lang === item.code;
-                      return (
-                        <button
-                          key={item.code}
-                          type="button"
-                          onClick={() => {
-                            setLanguage(item.code);
-                            setTranslateOpen(false);
-                          }}
-                          className={`w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                            isSelected
-                              ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 font-bold'
-                              : 'text-stone-800 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800'
-                          }`}
-                        >
-                          <span className="truncate">
-                            {item.label}
-                            {item.nativeLabel !== item.label ? (
-                              <span className="ml-1.5 text-[10px] text-stone-500 dark:text-stone-400">
-                                ({item.nativeLabel})
-                              </span>
-                            ) : null}
-                          </span>
-                          {isSelected && <Check className="w-3.5 h-3.5 shrink-0 text-rose-700 dark:text-rose-400" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+              <button
+                type="button"
+                onClick={onToggleSubscribe}
+                aria-pressed={isSubscribed}
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10.5px] font-bold whitespace-nowrap cursor-pointer mr-0.5 transition-colors ${
+                  isSubscribed
+                    ? 'bg-stone-200 dark:bg-stone-800 text-stone-900 dark:text-stone-100 border border-stone-300 dark:border-stone-700 hover:bg-stone-300 dark:hover:bg-stone-700'
+                    : 'bg-[#cc0000] hover:bg-[#b30000] text-white'
+                }`}
+                aria-label={isSubscribed ? 'সাবস্ক্রাইবড' : 'সাবস্ক্রাইব'}
+                title={isSubscribed ? 'সাবস্ক্রাইব করা আছে — বাতিল করতে ক্লিক করুন' : 'দেশকথন সাবস্ক্রাইব করুন'}
+              >
+                {isSubscribed ? <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> : <Plus className="w-3 h-3" />}
+                <span>{isSubscribed ? 'সাবস্ক্রাইবড' : 'সাবস্ক্রাইব'}</span>
+              </button>
 
               <button
                 type="button"
@@ -915,51 +856,23 @@ export function Header({
               )}
             </div>
 
-            {/* Fixed Text-Only Translate Button + 14-Language Selector */}
-            <div className="relative group-translate-menu shrink-0 ml-1.5">
+            {/* YouTube-style Instant Subscribe Button */}
+            <div className="shrink-0 ml-1.5">
               <button
                 type="button"
-                onClick={() => setTranslateOpen((prev) => !prev)}
-                className="px-2.5 py-1 rounded border border-rose-800/35 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-900 hover:text-white dark:hover:bg-rose-700 text-rose-900 dark:text-rose-200 text-xs font-bold whitespace-nowrap transition-colors shadow-2xs cursor-pointer"
-                aria-expanded={translateOpen}
-                aria-label="Translate"
-                title="Translate"
+                onClick={onToggleSubscribe}
+                aria-pressed={isSubscribed}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold whitespace-nowrap transition-colors shadow-2xs cursor-pointer ${
+                  isSubscribed
+                    ? 'bg-stone-200 dark:bg-stone-800 text-stone-900 dark:text-stone-100 border border-stone-300 dark:border-stone-700 hover:bg-stone-300 dark:hover:bg-stone-700'
+                    : 'bg-[#cc0000] hover:bg-[#b30000] text-white'
+                }`}
+                aria-label={isSubscribed ? 'সাবস্ক্রাইবড' : 'সাবস্ক্রাইব'}
+                title={isSubscribed ? 'সাবস্ক্রাইব করা আছে — বাতিল করতে ক্লিক করুন' : 'দেশকথন সাবস্ক্রাইব করুন'}
               >
-                <span>Translate</span>
+                {isSubscribed ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Plus className="w-3.5 h-3.5" />}
+                <span>{isSubscribed ? 'সাবস্ক্রাইবড' : 'সাবস্ক্রাইব'}</span>
               </button>
-
-              {translateOpen && (
-                <div className="absolute right-0 top-full mt-1.5 w-56 max-h-80 overflow-y-auto z-50 bg-white dark:bg-[#151821] border border-stone-200 dark:border-stone-700 rounded-md shadow-xl py-1">
-                  {languages.map((item) => {
-                    const isSelected = lang === item.code;
-                    return (
-                      <button
-                        key={item.code}
-                        type="button"
-                        onClick={() => {
-                          setLanguage(item.code);
-                          setTranslateOpen(false);
-                        }}
-                        className={`w-full px-3 py-1.5 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 font-bold'
-                            : 'text-stone-800 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800'
-                        }`}
-                      >
-                        <span className="truncate">
-                          {item.label}
-                          {item.nativeLabel !== item.label ? (
-                            <span className="ml-1.5 text-[10px] text-stone-500 dark:text-stone-400">
-                              ({item.nativeLabel})
-                            </span>
-                          ) : null}
-                        </span>
-                        {isSelected && <Check className="w-3.5 h-3.5 shrink-0 text-rose-700 dark:text-rose-400" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
             </div>
 
             {/* Tablet & Desktop Menubar Right Utility Icons */}

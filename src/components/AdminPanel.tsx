@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  Banknote,
   BarChart3,
   Calendar,
   Check,
@@ -28,8 +27,8 @@ import {
   Newspaper,
   Save,
   Search,
+  Send,
   Settings,
-  Share2,
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
@@ -42,13 +41,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import {
-  calculateArticleGrossRevenue,
-  calculateContributorEarnings,
-  CONTRIBUTOR_SHARE_RATIO,
-  useFirebase,
-  WEBSITE_SHARE_RATIO,
-} from '../contexts/FirebaseContext';
+import { useFirebase } from '../contexts/FirebaseContext';
 import {
   getArticleViewBonus,
   INITIAL_HOMEPAGE_SECTIONS,
@@ -64,16 +57,6 @@ import {
 import { formatBnDate, toBn } from '../utils/bengali';
 import { WebsiteRecentPostsSearch } from './admin/WebsiteRecentPostsSearch';
 import { SECTION_TYPE_REGISTRY } from './sections';
-import {
-  FacebookBrandIcon,
-  InstagramBrandIcon,
-  LinkedInBrandIcon,
-  TelegramBrandIcon,
-  ThreadsBrandIcon,
-  WhatsAppBrandIcon,
-  XTwitterBrandIcon,
-  YouTubeBrandIcon,
-} from './SocialBrandIcons';
 
 interface AdminPanelProps {
   categories: Category[];
@@ -85,16 +68,13 @@ type AdminTab =
   | 'dashboard'
   | 'news-list'
   | 'news-add'
-  | 'breaking-news'
   | 'categories'
   | 'news-cards'
-  | 'social-media'
   | 'advertisements'
   | 'media'
   | 'homepage-builder'
   | 'comments'
   | 'reporters'
-  | 'contributor-payouts'
   | 'analytics'
   | 'seo'
   | 'epaper-mgmt'
@@ -174,8 +154,6 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
     analyticsEvents,
     monetizationConfig,
     saveMonetizationConfig,
-    withdrawals,
-    updateWithdrawalStatus,
   } = useFirebase();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
@@ -248,12 +226,25 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
   const [whatsappChannelUrl, setWhatsappChannelUrl] = useState(settings.whatsappChannelUrl || '');
   const [telegramUrl, setTelegramUrl] = useState(settings.telegramUrl || '');
 
-  // Copy toast for media/social
+  // Copy toast for media
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Contributor payouts admin controls
-  const [wdNoteMap, setWdNoteMap] = useState<Record<string, string>>({});
-  const [wdBusyId, setWdBusyId] = useState<string | null>(null);
+  // Google Search Console & Google News automatic submission logs
+  const [googleSubmissions, setGoogleSubmissions] = useState<
+    Array<{
+      articleId: string;
+      title: string;
+      slug: string;
+      url: string;
+      submittedAt: string;
+      websubNotified: boolean;
+      websubStatus: number | null;
+      indexingApiNotified: boolean;
+      indexingApiStatus: number | null;
+    }>
+  >([]);
+  const [seoIndexingConfigured, setSeoIndexingConfigured] = useState(false);
+  const [seoSubmittingKey, setSeoSubmittingKey] = useState<string | null>(null);
 
   useEffect(() => {
     setCpmInput(String(monetizationConfig.cpmRate));
@@ -292,8 +283,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
     if (
       activeTab === 'reporters' ||
       activeTab === 'dashboard' ||
-      activeTab === 'analytics' ||
-      activeTab === 'contributor-payouts'
+      activeTab === 'analytics'
     ) {
       void fetchAllUsers().then(setUsersList).catch(() => {});
     }
@@ -301,6 +291,59 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
       void fetchAllComments().then(setCommentsList).catch(() => {});
     }
   }, [isAdmin, activeTab, fetchAllUsers, fetchAllComments]);
+
+  useEffect(() => {
+    if (!isAdmin || !user) return;
+    let cancelled = false;
+    void user
+      .getIdToken()
+      .then(async (token) => {
+        const publishedPayload = articles
+          .filter((a) => a.status === 'published')
+          .slice(0, 60)
+          .map((a) => ({
+            id: a.id,
+            title: a.title,
+            slug: a.slug || a.id,
+            categoryName: a.categoryName,
+            publishedAt: a.publishedAt,
+            excerpt: a.excerpt,
+            featuredImage: a.featuredImage,
+            imageCaption: a.imageCaption,
+            imageAlt: a.imageAlt || a.imageCaption || a.title,
+            seoTitle: a.seoTitle,
+            seoDescription: a.seoDescription,
+            tags: a.tags,
+          }));
+
+        if (publishedPayload.length > 0) {
+          await fetch('/api/seo/sync', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ articles: publishedPayload }),
+          }).catch(() => null);
+        }
+
+        const res = await fetch('/api/seo/submissions', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        return res.ok ? res.json() : null;
+      })
+      .then((data) => {
+        if (cancelled || !data) return;
+        if (Array.isArray(data.submissions)) {
+          setGoogleSubmissions(data.submissions);
+        }
+        setSeoIndexingConfigured(Boolean(data.indexingApiConfigured));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, user, activeTab, articles.length]);
 
   const menuItems = useMemo<
     Array<{
@@ -315,28 +358,13 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
       { id: 'dashboard', label: 'ড্যাশবোর্ড', icon: LayoutDashboard },
       { id: 'news-list', label: 'সকল সংবাদ', icon: FileText },
       { id: 'news-add', label: 'নতুন সংবাদ তৈরি', icon: FilePlus2 },
-      { id: 'breaking-news', label: 'ব্রেকিং নিউজ', icon: Zap },
       { id: 'categories', label: 'বিভাগ ও উপ-বিভাগ', icon: FolderTree },
       { id: 'news-cards', label: 'নিউজ কার্ড জেনারেটর', icon: ImageIcon, highlight: true },
-      {
-        id: 'social-media',
-        label: 'সোশ্যাল মিডিয়া ও অটো-শেয়ার',
-        icon: Share2,
-        badge: 'অটো ব্র্যান্ড',
-        highlight: true,
-      },
       { id: 'advertisements', label: 'বিজ্ঞাপন ব্যবস্থাপনা', icon: Megaphone, badge: 'সব বিজ্ঞাপন' },
       { id: 'media', label: 'মিডিয়া লাইব্রেরি', icon: ImageIcon },
       { id: 'homepage-builder', label: 'হোমপেজ লেআউট', icon: LayoutGrid },
       { id: 'comments', label: 'পাঠকের মন্তব্য', icon: MessageSquare },
       { id: 'reporters', label: 'প্রতিবেদক ও ব্যবহারকারী', icon: Users },
-      {
-        id: 'contributor-payouts',
-        label: 'রেভিনিউ শেয়ার ও উত্তোলন',
-        icon: Banknote,
-        badge: '৭০/৩০',
-        highlight: true,
-      },
       { id: 'analytics', label: 'অ্যানালিটিক্স (পাঠক ও বিজ্ঞাপন)', icon: BarChart3 },
       { id: 'seo', label: 'গুগল সার্চ কনসোল ও এসইও', icon: Globe, badge: 'গুগল নিউজ' },
       { id: 'epaper-mgmt', label: 'ই-পেপার ব্যবস্থাপনা', icon: Newspaper, highlight: true },
@@ -588,7 +616,76 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
 
   const showNotice = (msg: string) => {
     setStatusMsg(msg);
-    setTimeout(() => setStatusMsg(null), 3500);
+    setTimeout(() => setStatusMsg(null), 4000);
+  };
+
+  const recentAutoSeoPosts = useMemo(() => {
+    const submissionById = new Map(googleSubmissions.map((s) => [s.articleId, s]));
+
+    return articles
+      .filter((art) => art.status === 'published' && Boolean(art.publishedAt))
+      .map((art) => {
+        const pubMs = Date.parse(art.publishedAt || '');
+        if (!Number.isFinite(pubMs)) return null;
+        return {
+          article: art,
+          pubMs,
+          submission: submissionById.get(art.id) || null,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null)
+      .sort((a, b) => b.pubMs - a.pubMs)
+      .slice(0, 12);
+  }, [articles, googleSubmissions]);
+
+  const handleSubmitToGoogle = async (targetArticles: Article[], submitKey: string) => {
+    if (!user || targetArticles.length === 0) return;
+    setSeoSubmittingKey(submitKey);
+    try {
+      const idToken = await user.getIdToken();
+      const res = await fetch('/api/seo/submit-news', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          articles: targetArticles.map((a) => ({
+            id: a.id,
+            title: a.title,
+            slug: a.slug || a.id,
+            categoryName: a.categoryName,
+            publishedAt: a.publishedAt,
+            excerpt: a.excerpt,
+            featuredImage: a.featuredImage,
+            imageCaption: a.imageCaption,
+            imageAlt: a.imageAlt || a.imageCaption || a.title,
+            seoTitle: a.seoTitle,
+            seoDescription: a.seoDescription,
+            tags: a.tags,
+          })),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showNotice(data?.error || 'Google Search Console ও Google News-এ সাবমিট করা যায়নি।');
+        return;
+      }
+      if (Array.isArray(data.allSubmissions)) {
+        setGoogleSubmissions(data.allSubmissions);
+      }
+      setSeoIndexingConfigured(Boolean(data.indexingApiConfigured));
+      const latestTitle = targetArticles[0]?.title || '';
+      showNotice(
+        `Google Search Console ও Google News-এ "${latestTitle.slice(0, 45)}${
+          latestTitle.length > 45 ? '...' : ''
+        }" সাবমিট সম্পন্ন হয়েছে (${toBn(targetArticles.length)}টি সংবাদ)।`
+      );
+    } catch {
+      showNotice('নেটওয়ার্ক ত্রুটি — Google সাবমিশন সম্পন্ন করা যায়নি।');
+    } finally {
+      setSeoSubmittingKey(null);
+    }
   };
 
   // Standalone restricted login/guard view — zero main website elements visible
@@ -636,18 +733,29 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
                   <div className="text-left text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 p-3 rounded border border-rose-200 dark:border-rose-900 space-y-2">
                     <p>{authError}</p>
                     {typeof window !== 'undefined' && authError.toLowerCase().includes('unauthorized-domain') && (
-                      <div className="pt-1.5 border-t border-rose-200/70 dark:border-rose-800/60 flex items-center justify-between gap-2 text-[11px]">
-                        <code className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-stone-900 font-mono truncate">
+                      <div className="pt-1.5 border-t border-rose-200/70 dark:border-rose-800/60 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <code className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-stone-900 font-mono truncate max-w-[160px]">
                           {window.location.hostname}
                         </code>
-                        <button
-                          type="button"
-                          onClick={() => copyText('auth-host', window.location.hostname)}
-                          className="px-2 py-1 rounded bg-rose-900 text-white font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
-                        >
-                          {copiedId === 'auth-host' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                          <span>{copiedId === 'auth-host' ? 'কপি হয়েছে' : 'ডোমেইন কপি'}</span>
-                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => copyText('auth-host', window.location.hostname)}
+                            className="px-2 py-1 rounded bg-rose-900 text-white font-bold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            {copiedId === 'auth-host' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                            <span>{copiedId === 'auth-host' ? 'কপি হয়েছে' : 'ডোমেইন কপি'}</span>
+                          </button>
+                          <a
+                            href="https://console.firebase.google.com/project/atlantean-isotope-991ww/authentication/settings"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2 py-1 rounded bg-stone-900 text-white font-bold inline-flex items-center gap-1"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            <span>Firebase Console</span>
+                          </a>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -718,12 +826,64 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
     setActiveTab('news-add');
   };
 
+  const notifySubscribersApi = async (
+    published: Article
+  ): Promise<{
+    sentCount?: number;
+    activeSubscribers?: number;
+    smtpConfigured?: boolean;
+    seoAutoSubmitted?: boolean;
+  } | null> => {
+    if (!user || published.status !== 'published') return null;
+    try {
+      const idToken = await user.getIdToken();
+      const res = await fetch('/api/notify-subscribers', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          article: {
+            id: published.id,
+            title: published.title,
+            excerpt: published.excerpt,
+            categoryName: published.categoryName,
+            featuredImage: published.featuredImage,
+            imageCaption: published.imageCaption,
+            imageAlt: published.imageAlt || published.imageCaption || published.title,
+            seoTitle: published.seoTitle,
+            seoDescription: published.seoDescription,
+            tags: published.tags,
+            slug: published.slug,
+            publishedAt: published.publishedAt,
+          },
+        }),
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as {
+        sentCount?: number;
+        activeSubscribers?: number;
+        smtpConfigured?: boolean;
+        seoAutoSubmitted?: boolean;
+        allSubmissions?: typeof googleSubmissions;
+      };
+      if (Array.isArray(data.allSubmissions)) {
+        setGoogleSubmissions(data.allSubmissions);
+      }
+      return data;
+    } catch {
+      return null;
+    }
+  };
+
   const handleSaveArticle = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!artTitle.trim() || !artContent.trim()) return;
     setBusy(true);
     try {
-      await saveAdminArticle({
+      const isNewPublish = !editingId && artStatus === 'published';
+      const saved = await saveAdminArticle({
         id: editingId || undefined,
         title: artTitle.trim(),
         subTitle: artSubTitle.trim() || undefined,
@@ -732,13 +892,26 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
         content: artContent.trim(),
         featuredImage: artImage.trim() || '/default-article.png',
         authorName: artAuthor.trim() || 'দেশকথন ডেস্ক',
-        isBreaking: artIsBreaking,
+        isBreaking: isNewPublish ? true : artIsBreaking,
         isFeatured: artIsFeatured,
         isPinned: artIsPinned,
         status: artStatus,
+        publishedAt: isNewPublish ? new Date().toISOString() : undefined,
       });
+      let extraMsg = '';
+      if (saved.status === 'published') {
+        const notifyRes = await notifySubscribersApi(saved);
+        if (notifyRes?.seoAutoSubmitted) {
+          extraMsg += ' · Google Search Console ও News-এ স্বয়ংক্রিয় সাবমিট সম্পন্ন';
+        }
+        if (notifyRes?.sentCount && notifyRes.sentCount > 0) {
+          extraMsg += ` · ${toBn(notifyRes.sentCount)} জন সাবস্ক্রাইবারকে ইমেইল পাঠানো হয়েছে`;
+        }
+      }
       resetArticleForm();
-      showNotice('সংবাদটি সফলভাবে Firebase-এ সংরক্ষিত হয়েছে।');
+      showNotice(
+        `সংবাদ ও ছবির পূর্ণাঙ্গ SEO সহ সংরক্ষিত হয়েছে ও ৬ ঘণ্টার ব্রেকিং নিউজে যুক্ত হয়েছে${extraMsg}।`
+      );
       setActiveTab('news-list');
     } finally {
       setBusy(false);
@@ -1093,6 +1266,60 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
                 </div>
               </div>
 
+              {recentAutoSeoPosts.length > 0 && (() => {
+                const latestEntry = recentAutoSeoPosts[0];
+                return (
+                  <div className="bg-emerald-50/80 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800/70 rounded-xs p-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5 font-bold text-emerald-950 dark:text-emerald-200">
+                        <Globe className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                        <span>
+                          স্বয়ংক্রিয় Google Search Console, Google News ও ইমেজ SEO সক্রিয় ✓
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-stone-700 dark:text-stone-300 truncate">
+                        সর্বশেষ প্রকাশিত: <strong>{latestEntry.article.title}</strong>{' '}
+                        {latestEntry.submission ? (
+                          <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                            · স্বয়ংক্রিয় সাবমিট সম্পন্ন ({formatBnDate(latestEntry.submission.submittedAt)})
+                          </span>
+                        ) : (
+                          <span className="text-blue-700 dark:text-blue-400 font-semibold">
+                            · সাইটম্যাপ ও নিউজ ফিডে স্বয়ংক্রিয়ভাবে যুক্ত
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={seoSubmittingKey !== null}
+                        onClick={() =>
+                          void handleSubmitToGoogle([latestEntry.article], 'latest-dash')
+                        }
+                        className="px-3 py-1.5 rounded bg-emerald-700 hover:bg-emerald-600 disabled:opacity-60 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>
+                          {seoSubmittingKey === 'latest-dash'
+                            ? 'পাঠানো হচ্ছে...'
+                            : latestEntry.submission
+                              ? 'আবার পিং করুন'
+                              : 'তাৎক্ষণিক Google-এ পাঠান'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('seo')}
+                        className="px-2.5 py-1.5 rounded bg-white dark:bg-stone-900 border border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 font-semibold cursor-pointer hover:bg-emerald-100/60"
+                      >
+                        SEO ও সাইটম্যাপ
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* 1. ডিভাইস ভিত্তিক পাঠক ও মোট সংবাদ (সবগুলো ১ লাইনে) */}
               <div className="bg-white dark:bg-stone-900 px-2.5 py-1.5 border border-stone-200 dark:border-stone-800 rounded-xs flex items-center justify-between gap-2 overflow-x-auto no-scrollbar whitespace-nowrap text-xs">
                 <h2 className="text-xs sm:text-sm font-bold font-serif text-stone-900 dark:text-stone-100 flex items-center gap-1.5 shrink-0">
@@ -1402,23 +1629,21 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
                 </details>
               </div>
 
-              {/* ৩. ট্রাফিক উৎস (সম্পূর্ণ বাংলা) */}
-              <div className="bg-white dark:bg-stone-900 p-2.5 border border-stone-200 dark:border-stone-800 rounded-xs space-y-2">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-stone-200 dark:border-stone-800 pb-1.5">
-                  <div>
-                    <h2 className="text-sm sm:text-base font-bold font-serif text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
-                      <Globe className="w-4 h-4 text-rose-800" />
-                      <span>ভিজিটর কোথা থেকে আসছে — সম্পূর্ণ বিবরণ</span>
-                    </h2>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1">
+              {/* ৩. ট্রাফিক উৎস (এক লাইনে সংক্ষিপ্ত বিন্যাস) */}
+              <div className="bg-white dark:bg-stone-900 p-2 border border-stone-200 dark:border-stone-800 rounded-xs space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-stone-200 dark:border-stone-800 pb-1">
+                  <h2 className="text-xs sm:text-sm font-bold font-serif text-stone-900 dark:text-stone-100 flex items-center gap-1.5 whitespace-nowrap">
+                    <Globe className="w-3.5 h-3.5 text-rose-800 shrink-0" />
+                    <span>ভিজিটর কোথা থেকে আসছে — সম্পূর্ণ বিবরণ</span>
+                  </h2>
+                  <div className="flex items-center gap-1 overflow-x-auto no-scrollbar whitespace-nowrap">
                     {(
                       [
                         ['all', 'মোট'],
                         ['today', 'আজ'],
-                        ['week', 'এই সপ্তাহ'],
-                        ['month', 'এই মাস'],
-                        ['year', 'এই বছর'],
+                        ['week', 'সপ্তাহ'],
+                        ['month', 'মাস'],
+                        ['year', 'বছর'],
                         ['lastYear', 'গত বছর'],
                       ] as [typeof trafficPeriod, string][]
                     ).map(([k, lbl]) => (
@@ -1426,7 +1651,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
                         key={k}
                         type="button"
                         onClick={() => setTrafficPeriod(k)}
-                        className={`px-2.5 py-0.5 rounded text-sm sm:text-base font-extrabold cursor-pointer border transition-colors ${
+                        className={`px-2 py-0.5 rounded text-[11px] font-bold cursor-pointer border transition-colors shrink-0 ${
                           trafficPeriod === k
                             ? 'bg-rose-900 text-white border-rose-900 shadow-2xs'
                             : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50'
@@ -1438,34 +1663,24 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 text-xs">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap py-0.5 text-[11px]">
                   {analyticsSummary.trafficSources.map((src) => (
                     <div
                       key={src.key}
-                      className="p-2 border border-stone-200 dark:border-stone-800 rounded-xs bg-stone-50/50 dark:bg-stone-950/40 space-y-1"
+                      title={
+                        src.domains.length > 0
+                          ? `${src.meta.label}: ${src.domains.join(', ')}`
+                          : src.meta.label
+                      }
+                      className="inline-flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 border border-stone-200 dark:border-stone-800 rounded-xs bg-stone-50/70 dark:bg-stone-950/50 shrink-0 text-center"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${src.meta.badgeColor}`}>
-                          {src.meta.label}
-                        </span>
-                        <span className="font-bold text-stone-900 dark:text-stone-100 tabular-nums text-[11px]">
-                          {toBn(src.count)} ভিজিট ({toBn(src.pct)}%)
-                        </span>
-                      </div>
-                      <div className="w-full bg-stone-200 dark:bg-stone-800 h-1.5 rounded-full overflow-hidden">
-                        <div
-                          className={`${src.meta.barColor} h-full transition-all`}
-                          style={{ width: `${Math.max(src.count > 0 ? 4 : 0, src.pct)}%` }}
-                        />
-                      </div>
-                      <div className="flex items-center justify-between text-[10px] text-stone-500">
-                        <span>আজকের ভিজিট: {toBn(src.todayCount)}</span>
-                        {src.domains.length > 0 && (
-                          <span className="truncate max-w-[160px] font-mono">
-                            {src.domains.join(', ')}
-                          </span>
-                        )}
-                      </div>
+                      <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold leading-tight ${src.meta.badgeColor}`}>
+                        {src.meta.label}
+                      </span>
+                      <span className="font-bold text-stone-900 dark:text-stone-100 tabular-nums leading-tight">
+                        {toBn(src.count)} ({toBn(src.pct)}%) ·{' '}
+                        <span className="text-[10px] font-normal text-stone-500">আজ {toBn(src.todayCount)}</span>
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -1653,6 +1868,74 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
                   <span>নতুন সংবাদ যুক্ত করুন</span>
                 </button>
               </div>
+
+              {recentAutoSeoPosts.length > 0 && (
+                <div className="bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800/70 rounded-xs p-3 space-y-2 text-xs">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 font-bold text-emerald-950 dark:text-emerald-200">
+                      <Globe className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                      <span>
+                        স্বয়ংক্রিয় Google Search Console, Google News ও ইমেজ SEO স্ট্যাটাস (সাম্প্রতিক {toBn(Math.min(5, recentAutoSeoPosts.length))}টি পোস্ট)
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={seoSubmittingKey !== null}
+                      onClick={() =>
+                        void handleSubmitToGoogle(
+                          recentAutoSeoPosts.slice(0, 5).map((e) => e.article),
+                          'latest-newslist'
+                        )
+                      }
+                      className="px-3 py-1.5 rounded bg-emerald-700 hover:bg-emerald-600 disabled:opacity-60 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>
+                        {seoSubmittingKey === 'latest-newslist'
+                          ? 'সিঙ্ক হচ্ছে...'
+                          : 'সব সাম্প্রতিক পোস্ট পুনরায় পিং'}
+                      </span>
+                    </button>
+                  </div>
+                  <div className="space-y-1.5">
+                    {recentAutoSeoPosts.slice(0, 5).map((entry) => (
+                      <div
+                        key={entry.article.id}
+                        className="bg-white dark:bg-stone-900 border border-emerald-100 dark:border-stone-800 rounded px-2.5 py-1.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-semibold text-stone-900 dark:text-stone-100 truncate">
+                            {entry.article.title}
+                          </p>
+                          <p className="text-[11px] text-stone-500">
+                            স্লাগ: <span className="font-mono">{entry.article.slug || entry.article.id}</span> · প্রকাশিত: {formatBnDate(entry.article.publishedAt)}
+                          </p>
+                        </div>
+                        <div className="shrink-0 flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-[10px] font-bold">
+                            {entry.submission ? 'Google সাবমিট সম্পন্ন ✓' : 'অটো-SEO ও সাইটম্যাপ সক্রিয় ✓'}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={seoSubmittingKey !== null}
+                            onClick={() =>
+                              void handleSubmitToGoogle([entry.article], `row-${entry.article.id}`)
+                            }
+                            className="px-2.5 py-1 rounded bg-stone-800 hover:bg-stone-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Send className="w-3 h-3" />
+                            <span>
+                              {seoSubmittingKey === `row-${entry.article.id}`
+                                ? 'পাঠানো হচ্ছে...'
+                                : 'পিং করুন'}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="bg-white dark:bg-stone-900 p-4 border border-stone-200 dark:border-stone-800 rounded-xs flex flex-wrap items-center gap-3">
                 <div className="relative flex-1 min-w-[200px]">
@@ -1859,9 +2142,12 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
                 existingArticles={articles}
                 categories={categories}
                 onAutoPublish={async (prepared) => {
-                  await saveAdminArticle({
+                  const saved = await saveAdminArticle({
                     title: prepared.title,
                     subTitle: prepared.subTitle || undefined,
+                    slug: prepared.slug,
+                    seoTitle: prepared.seoTitle,
+                    seoDescription: prepared.seoDescription,
                     excerpt: prepared.excerpt,
                     content: prepared.content,
                     categoryId: prepared.categoryId,
@@ -1869,12 +2155,18 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
                     tags: prepared.tags,
                     featuredImage: prepared.featuredImage,
                     imageCaption: prepared.imageCaption,
+                    imageAlt: prepared.imageAlt,
                     imagePhotographer: prepared.imagePhotographer || 'দেশকথন গ্রাফিক্স ডেস্ক',
                     authorName: 'দেশকথন ডেস্ক',
                     readingTimeMinutes: prepared.readingTimeMinutes,
+                    isBreaking: true,
+                    publishedAt: new Date().toISOString(),
                     status: 'published',
                   });
-                  showNotice(`"${prepared.title}" সফলভাবে রি-রাইট ও ছবিসহ প্রকাশিত হয়েছে।`);
+                  await notifySubscribersApi(saved);
+                  showNotice(
+                    `"${prepared.title}" পূর্ণাঙ্গ সংবাদ ও ছবির SEO সহ প্রকাশিত এবং স্বয়ংক্রিয়ভাবে Google Search Console ও Google News-এ সাবমিট হয়েছে।`
+                  );
                 }}
                 onUseAsDraft={(post) => {
                   setArtTitle(post.title);
@@ -2034,39 +2326,6 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
             </div>
           )}
 
-          {/* 4. Breaking News */}
-          {activeTab === 'breaking-news' && (
-            <div className="space-y-5">
-              <div className="border-b border-stone-200 dark:border-stone-800 pb-4">
-                <h1 className="text-2xl font-bold font-serif text-stone-900 dark:text-stone-100">
-                  ব্রেকিং নিউজ ব্যবস্থাপনা
-                </h1>
-                <p className="text-xs text-stone-500 mt-0.5">
-                  হোমপেজ ও সকল সংবাদের উপরে চলমান ব্রেকিং টিকারের খবরসমূহ নিয়ন্ত্রণ করুন
-                </p>
-              </div>
-              <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 divide-y divide-stone-100 dark:divide-stone-800 rounded-xs">
-                {articles.filter((a) => a.isBreaking).slice(0, 20).map((art) => (
-                  <div key={art.id} className="p-4 flex items-center justify-between gap-4 text-xs">
-                    <div className="min-w-0">
-                      <span className="text-[10px] font-bold text-rose-800 dark:text-rose-400 block">
-                        {art.categoryName} · {formatBnDate(art.publishedAt)}
-                      </span>
-                      <p className="font-bold text-stone-900 dark:text-stone-100 truncate">{art.title}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => loadArticleIntoForm(art)}
-                      className="px-3 py-1.5 bg-stone-100 dark:bg-stone-800 hover:text-rose-800 rounded font-semibold shrink-0 cursor-pointer"
-                    >
-                      সম্পাদনা
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
           {/* 5. Categories */}
           {activeTab === 'categories' && (
             <div className="space-y-5">
@@ -2143,170 +2402,6 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
                     </button>
                   </div>
                 ))}
-              </div>
-            </div>
-          )}
-
-          {/* 7. Social Media */}
-          {activeTab === 'social-media' && (
-            <div className="space-y-5">
-              <div className="border-b border-stone-200 dark:border-stone-800 pb-4">
-                <h1 className="text-2xl font-bold font-serif text-stone-900 dark:text-stone-100">
-                  সোশ্যাল প্রোফাইল লিংক ও পোস্ট শেয়ার
-                </h1>
-              </div>
-
-              <form
-                onSubmit={handleSaveSettings}
-                className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 p-5 rounded-xs space-y-4 text-xs"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 dark:border-stone-800 pb-2.5">
-                  <div>
-                    <h2 className="text-base font-bold font-serif text-stone-900 dark:text-stone-100">
-                      অফিশিয়াল সোশ্যাল প্রোফাইল লিংকসমূহ
-                    </h2>
-                    <p className="text-[11px] text-stone-500">
-                      এখানে যুক্ত করা লিংকগুলো ওয়েবসাইটের ফুটার ও শেয়ার বার্তায় সরাসরি কাজ করবে।
-                    </p>
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={busy}
-                    className="px-4 py-2 bg-rose-900 hover:bg-rose-800 text-white font-bold rounded flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    <span>লিংক সেভ করুন</span>
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                  {[
-                    {
-                      label: 'Facebook',
-                      val: facebookUrl,
-                      set: setFacebookUrl,
-                      placeholder: 'https://facebook.com/deshkothon',
-                      badge: 'bg-[#1877F2]',
-                      icon: <FacebookBrandIcon className="w-3.5 h-3.5" />,
-                    },
-                    {
-                      label: 'YouTube',
-                      val: youtubeUrl,
-                      set: setYoutubeUrl,
-                      placeholder: 'https://youtube.com/@deshkothon',
-                      badge: 'bg-[#FF0000]',
-                      icon: <YouTubeBrandIcon className="w-3.5 h-3.5" />,
-                    },
-                    {
-                      label: 'Instagram',
-                      val: instagramUrl,
-                      set: setInstagramUrl,
-                      placeholder: 'https://instagram.com/deshkothon',
-                      badge: 'bg-gradient-to-tr from-[#f58529] via-[#dd2a7b] to-[#8134af]',
-                      icon: <InstagramBrandIcon className="w-3.5 h-3.5" />,
-                    },
-                    {
-                      label: 'Twitter / X',
-                      val: xUrl,
-                      set: setXUrl,
-                      placeholder: 'https://x.com/deshkothon',
-                      badge: 'bg-stone-950',
-                      icon: <XTwitterBrandIcon className="w-3.5 h-3.5" />,
-                    },
-                    {
-                      label: 'LinkedIn',
-                      val: linkedinUrl,
-                      set: setLinkedinUrl,
-                      placeholder: 'https://linkedin.com/company/deshkothon',
-                      badge: 'bg-[#0A66C2]',
-                      icon: <LinkedInBrandIcon className="w-3.5 h-3.5" />,
-                    },
-                    {
-                      label: 'Threads',
-                      val: threadsUrl,
-                      set: setThreadsUrl,
-                      placeholder: 'https://threads.net/@deshkothon',
-                      badge: 'bg-neutral-900',
-                      icon: <ThreadsBrandIcon className="w-3.5 h-3.5" />,
-                    },
-                    {
-                      label: 'WhatsApp Channel / Group',
-                      val: whatsappChannelUrl,
-                      set: setWhatsappChannelUrl,
-                      placeholder: 'https://whatsapp.com/channel/...',
-                      badge: 'bg-[#25D366]',
-                      icon: <WhatsAppBrandIcon className="w-3.5 h-3.5" />,
-                    },
-                    {
-                      label: 'Telegram',
-                      val: telegramUrl,
-                      set: setTelegramUrl,
-                      placeholder: 'https://t.me/deshkothon',
-                      badge: 'bg-[#229ED9]',
-                      icon: <TelegramBrandIcon className="w-3.5 h-3.5" />,
-                    },
-                  ].map((field) => (
-                    <div key={field.label} className="space-y-1">
-                      <label className="font-bold flex items-center gap-1.5 text-stone-800 dark:text-stone-200">
-                        <span
-                          className={`w-5 h-5 rounded flex items-center justify-center text-white ${field.badge}`}
-                        >
-                          {field.icon}
-                        </span>
-                        <span>{field.label} লিংক</span>
-                      </label>
-                      <input
-                        type="url"
-                        maxLength={500}
-                        value={field.val}
-                        onChange={(e) => field.set(e.target.value)}
-                        placeholder={field.placeholder}
-                        className="w-full px-3 py-2 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded"
-                      />
-                    </div>
-                  ))}
-                </div>
-              </form>
-
-              <div className="space-y-3">
-                <h2 className="text-base font-bold font-serif text-stone-900 dark:text-stone-100">
-                  সংবাদ শেয়ার ক্যাপশন কপি
-                </h2>
-                {articles.slice(0, 10).map((art) => {
-                  const shareCaption = `${art.title}\n\nবিস্তারিত পড়ুন দেশকথন-এ: ${window.location.origin}/article/${art.slug}\n#দেশকথন #${art.categoryName}`;
-                  return (
-                    <div
-                      key={art.id}
-                      className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 p-4 rounded-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <span className="text-[10px] font-bold text-rose-800 dark:text-rose-400">
-                          {art.categoryName}
-                        </span>
-                        <p className="font-bold text-stone-900 dark:text-stone-100 truncate">
-                          {art.title}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => copyText(art.id, shareCaption)}
-                        className="px-3 py-1.5 bg-stone-900 text-white rounded font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer"
-                      >
-                        {copiedId === art.id ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 text-emerald-400" />
-                            <span>কপি হয়েছে</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3.5 h-3.5" />
-                            <span>পোস্ট ক্যাপশন কপি</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  );
-                })}
               </div>
             </div>
           )}
@@ -2771,28 +2866,229 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
             </div>
           )}
 
-          {/* 14. SEO & Sitemap */}
-          {activeTab === 'seo' && (
-            <div className="space-y-5 max-w-3xl">
-              <div className="border-b border-stone-200 dark:border-stone-800 pb-4">
-                <h1 className="text-2xl font-bold font-serif text-stone-900 dark:text-stone-100">
-                  গুগল সার্চ কনসোল ও এসইও কনফিগারেশন
-                </h1>
-              </div>
-              <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 p-5 rounded-xs space-y-3 text-xs">
-                <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold">
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>OpenGraph, Meta Description ও News Article SEO সক্রিয় রয়েছে</span>
+          {/* 14. Automatic SEO, Sitemap, Image SEO & Google Search Console / News */}
+          {activeTab === 'seo' && (() => {
+            const latestEntry = recentAutoSeoPosts[0] || null;
+            return (
+              <div className="space-y-5 max-w-4xl">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-200 dark:border-stone-800 pb-4">
+                  <div>
+                    <h1 className="text-2xl font-bold font-serif text-stone-900 dark:text-stone-100">
+                      স্বয়ংক্রিয় Google Search Console, Google News ও ইমেজ SEO
+                    </h1>
+                    <p className="text-xs text-stone-500 mt-0.5">
+                      প্রতিটি সংবাদ ও ছবি প্রকাশের সাথে সাথেই SEO স্লাগ, মেটা ট্যাগ, Alt টেক্সট, Schema.org (NewsArticle + ImageObject) এবং Google Search Console ও Google News-এ স্বয়ংক্রিয়ভাবে সাবমিট হয়।
+                    </p>
+                  </div>
+                  {latestEntry && (
+                    <button
+                      type="button"
+                      disabled={seoSubmittingKey !== null}
+                      onClick={() =>
+                        void handleSubmitToGoogle([latestEntry.article], 'latest-seo-top')
+                      }
+                      className="px-4 py-2 rounded bg-emerald-700 hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                    >
+                      <Send className="w-4 h-4" />
+                      <span>
+                        {seoSubmittingKey === 'latest-seo-top'
+                          ? 'পাঠানো হচ্ছে...'
+                          : 'সর্বশেষ পোস্ট পুনরায় পিং করুন'}
+                      </span>
+                    </button>
+                  )}
                 </div>
-                <p className="text-stone-600 dark:text-stone-400">
-                  পোর্টাল টাইটেল: <strong>{settings.siteName}</strong> — {settings.tagline}
-                </p>
-                <p className="text-stone-600 dark:text-stone-400">
-                  ইনডেক্সযোগ্য প্রকাশিত সংবাদ: <strong>{toBn(publishedCount)}টি</strong>
-                </p>
+
+                {/* Automatic Submission Overview & Recent Articles */}
+                <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 p-5 rounded-xs space-y-4 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 dark:border-stone-800 pb-2.5">
+                    <h2 className="text-base font-bold font-serif text-stone-900 dark:text-stone-100 flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+                      <span>সাম্প্রতিক স্বয়ংক্রিয় SEO ও Google সাবমিশন ({toBn(recentAutoSeoPosts.length)}টি)</span>
+                    </h2>
+                    {recentAutoSeoPosts.length > 1 && (
+                      <button
+                        type="button"
+                        disabled={seoSubmittingKey !== null}
+                        onClick={() =>
+                          void handleSubmitToGoogle(
+                            recentAutoSeoPosts.map((e) => e.article),
+                            'all-auto-seo'
+                          )
+                        }
+                        className="px-3 py-1.5 rounded bg-blue-700 hover:bg-blue-600 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>
+                          {seoSubmittingKey === 'all-auto-seo'
+                            ? 'সাবমিট হচ্ছে...'
+                            : `সব সাম্প্রতিক পোস্ট পিং করুন (${toBn(recentAutoSeoPosts.length)}টি)`}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+
+                  {recentAutoSeoPosts.length === 0 ? (
+                    <div className="py-6 text-center text-stone-500 space-y-1.5 bg-stone-50 dark:bg-stone-950/40 rounded border border-dashed border-stone-300 dark:border-stone-800">
+                      <p className="font-semibold text-stone-700 dark:text-stone-300">
+                        এখনও কোনো প্রকাশিত সংবাদ পাওয়া যায়নি।
+                      </p>
+                      <p className="text-[11px]">
+                        যেকোনো সংবাদ প্রকাশ হওয়ার সাথে সাথেই এখানে স্বয়ংক্রিয় SEO ও Google সাবমিশন লগ দেখা যাবে।
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {recentAutoSeoPosts.map((entry, idx) => (
+                        <div
+                          key={entry.article.id}
+                          className="p-3 border border-stone-200 dark:border-stone-800 rounded bg-stone-50/70 dark:bg-stone-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {idx === 0 && (
+                                <span className="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 text-[10px] font-bold">
+                                  সর্বশেষ পোস্ট
+                                </span>
+                              )}
+                              <span className="px-1.5 py-0.5 rounded bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-[10px] font-semibold">
+                                {entry.article.categoryName}
+                              </span>
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-[10px] font-bold">
+                                {entry.submission ? 'Google অটো-সাবমিট ✓' : 'অটো-SEO ও সাইটম্যাপ ✓'}
+                              </span>
+                            </div>
+                            <p className="font-bold text-sm text-stone-900 dark:text-stone-100">
+                              {entry.article.title}
+                            </p>
+                            <p className="text-[11px] text-stone-500 truncate">
+                              স্লাগ: <span className="font-mono">{entry.article.slug || entry.article.id}</span> · ইমেজ Alt: {entry.article.imageAlt || entry.article.imageCaption || entry.article.title}
+                            </p>
+                          </div>
+
+                          <div className="shrink-0">
+                            <button
+                              type="button"
+                              disabled={seoSubmittingKey !== null}
+                              onClick={() =>
+                                void handleSubmitToGoogle([entry.article], `seo-row-${entry.article.id}`)
+                              }
+                              className="px-3.5 py-2 rounded bg-stone-900 hover:bg-stone-800 dark:bg-stone-800 dark:hover:bg-stone-700 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                            >
+                              <Send className="w-3.5 h-3.5" />
+                              <span>
+                                {seoSubmittingKey === `seo-row-${entry.article.id}`
+                                  ? 'পাঠানো হচ্ছে...'
+                                  : entry.submission
+                                    ? 'পুনরায় Google-এ পিং'
+                                    : 'Google-এ পিং করুন'}
+                              </span>
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Sitemap & Search Console Status */}
+                <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 p-5 rounded-xs space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold">
+                      <ShieldCheck className="w-4 h-4" />
+                      <span>OpenGraph, News Sitemap, Image Sitemap, Schema.org JSON-LD, WebSub ও Media RSS সক্রিয় রয়েছে</span>
+                    </div>
+                    <span className="text-[11px] px-2 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-semibold">
+                      Indexing API: {seoIndexingConfigured ? 'সক্রিয় ✓' : 'WebSub + News & Image Sitemap মোড'}
+                    </span>
+                  </div>
+                  <p className="text-stone-600 dark:text-stone-400">
+                    পোর্টাল টাইটেল: <strong>{settings.siteName}</strong> — {settings.tagline} · ইনডেক্সযোগ্য প্রকাশিত সংবাদ:{' '}
+                    <strong>{toBn(publishedCount)}টি</strong>
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <a
+                      href="/news-sitemap.xml"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 font-mono text-[11px] inline-flex items-center gap-1"
+                    >
+                      <span>/news-sitemap.xml</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
+                      href="/image-sitemap.xml"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 font-mono text-[11px] inline-flex items-center gap-1"
+                    >
+                      <span>/image-sitemap.xml</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
+                      href="/sitemap.xml"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 font-mono text-[11px] inline-flex items-center gap-1"
+                    >
+                      <span>/sitemap.xml</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
+                      href="/feed.xml"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800 font-mono text-[11px] inline-flex items-center gap-1"
+                    >
+                      <span>/feed.xml</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
+                      href="https://search.google.com/search-console"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded bg-stone-900 dark:bg-stone-800 text-white text-[11px] font-bold inline-flex items-center gap-1"
+                    >
+                      <span>Google Search Console</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
+                      href="https://publishercenter.google.com/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded bg-blue-800 text-white text-[11px] font-bold inline-flex items-center gap-1"
+                    >
+                      <span>Google News Publisher</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+
+                  {googleSubmissions.length > 0 && (
+                    <div className="pt-3 border-t border-stone-200 dark:border-stone-800 space-y-1.5">
+                      <h3 className="font-bold text-stone-800 dark:text-stone-200">
+                        সাম্প্রতিক Google অটো-সাবমিশন লগ ({toBn(Math.min(10, googleSubmissions.length))}টি)
+                      </h3>
+                      <div className="space-y-1">
+                        {googleSubmissions.slice(0, 10).map((log) => (
+                          <div
+                            key={`${log.articleId}-${log.submittedAt}`}
+                            className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-stone-50 dark:bg-stone-950/50 border border-stone-200 dark:border-stone-800 text-[11px]"
+                          >
+                            <span className="font-medium truncate max-w-md">{log.title}</span>
+                            <span className="text-stone-500 shrink-0 tabular-nums">
+                              WebSub: {log.websubNotified ? `✓ (${log.websubStatus ?? 204})` : 'পেন্ডিং'} · Indexing API:{' '}
+                              {log.indexingApiNotified ? `✓ (${log.indexingApiStatus ?? 200})` : 'সাইটম্যাপ'} ·{' '}
+                              {formatBnDate(log.submittedAt)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* 15. E-Paper Management */}
           {activeTab === 'epaper-mgmt' && (
@@ -2990,283 +3286,6 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
               </button>
             </form>
           )}
-
-          {/* 16b. Super Admin Only: Contributor Revenue Share (70/30) & Withdrawals */}
-          {activeTab === 'contributor-payouts' && (() => {
-            const userMap = new Map<string, UserAccount>();
-            usersList.forEach((u) => {
-              if (u.uid) userMap.set(u.uid, u);
-            });
-
-            const contribMap = new Map<
-              string,
-              {
-                uid: string;
-                name: string;
-                email: string;
-                payoutMethod?: string;
-                payoutAccount?: string;
-                articleCount: number;
-                totalViews: number;
-                approvedPaid: number;
-                pendingAmt: number;
-              }
-            >();
-
-            const ensureContrib = (uid: string, fallbackName?: string, fallbackEmail?: string) => {
-              const existing = contribMap.get(uid);
-              if (existing) return existing;
-              const u = userMap.get(uid);
-              const entry = {
-                uid,
-                name: u?.displayName || fallbackName || 'ব্যবহারকারী',
-                email: u?.email || fallbackEmail || '—',
-                payoutMethod: u?.payoutMethod,
-                payoutAccount: u?.payoutAccount,
-                articleCount: 0,
-                totalViews: 0,
-                approvedPaid: 0,
-                pendingAmt: 0,
-              };
-              contribMap.set(uid, entry);
-              return entry;
-            };
-
-            articles.forEach((art) => {
-              if (!art.createdByUid) return;
-              const entry = ensureContrib(art.createdByUid, art.authorName);
-              entry.articleCount += 1;
-              entry.totalViews += (art.viewCount || 0) + getArticleViewBonus(art.id);
-            });
-
-            withdrawals.forEach((w) => {
-              const entry = ensureContrib(w.userUid, w.userName, w.userEmail);
-              if (w.status === 'approved') entry.approvedPaid += Number(w.amount || 0);
-              else if (w.status === 'pending') entry.pendingAmt += Number(w.amount || 0);
-            });
-
-            const contributors = Array.from(contribMap.values())
-              .map((c) => {
-                const gross = calculateArticleGrossRevenue(c.totalViews);
-                const userShare = calculateContributorEarnings(c.totalViews);
-                const websiteShare = Math.round(gross * WEBSITE_SHARE_RATIO * 100) / 100;
-                const available = Math.max(0, Math.round((userShare - c.approvedPaid - c.pendingAmt) * 100) / 100);
-                return { ...c, gross, userShare, websiteShare, available };
-              })
-              .sort((a, b) => b.gross - a.gross || b.articleCount - a.articleCount);
-
-            const totals = contributors.reduce(
-              (acc, c) => ({
-                views: acc.views + c.totalViews,
-                gross: Math.round((acc.gross + c.gross) * 100) / 100,
-                userShare: Math.round((acc.userShare + c.userShare) * 100) / 100,
-                websiteShare: Math.round((acc.websiteShare + c.websiteShare) * 100) / 100,
-              }),
-              { views: 0, gross: 0, userShare: 0, websiteShare: 0 }
-            );
-
-            const pendingWithdrawalsCount = withdrawals.filter((w) => w.status === 'pending').length;
-
-            const handleWithdrawalDecision = async (wdId: string, status: 'approved' | 'rejected') => {
-              setWdBusyId(wdId);
-              try {
-                await updateWithdrawalStatus(wdId, status, wdNoteMap[wdId] || '');
-                showNotice(
-                  status === 'approved'
-                    ? 'উত্তোলনের অনুরোধ অনুমোদিত হয়েছে।'
-                    : 'উত্তোলনের অনুরোধ বাতিল করা হয়েছে।'
-                );
-              } finally {
-                setWdBusyId(null);
-              }
-            };
-
-            return (
-              <div className="space-y-5">
-                <div className="border-b border-stone-200 dark:border-stone-800 pb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h1 className="text-xl font-bold font-serif text-stone-900 dark:text-stone-100">
-                      সুপার অ্যাডমিন রেভিনিউ শেয়ার ({toBn(Math.round(CONTRIBUTOR_SHARE_RATIO * 100))}% / {toBn(Math.round(WEBSITE_SHARE_RATIO * 100))}%) ও উত্তোলন ব্যবস্থাপনা
-                    </h1>
-                    <p className="text-xs text-stone-500 mt-0.5">
-                      শুধুমাত্র সুপার অ্যাডমিনের জন্য দৃশ্যমান — কে কত শতাংশ আয় পাচ্ছেন ও ওয়েবসাইটের ৩০% অংশের পূর্ণ হিসাব
-                    </p>
-                  </div>
-                  <span className="px-2.5 py-1 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 text-xs font-bold">
-                    অপেক্ষমাণ উত্তোলন: {toBn(pendingWithdrawalsCount)}টি
-                  </span>
-                </div>
-
-                {/* 4 KPI Summary Cards */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div className="bg-white dark:bg-stone-900 p-3.5 border border-stone-200 dark:border-stone-800 rounded-xs">
-                    <span className="text-[11px] font-semibold text-stone-500 block mb-1">কন্ট্রিবিউটর মোট ভিউ</span>
-                    <span className="text-xl font-bold font-serif text-stone-900 dark:text-stone-100 tabular-nums">
-                      {toBn(totals.views)}
-                    </span>
-                  </div>
-                  <div className="bg-white dark:bg-stone-900 p-3.5 border border-stone-200 dark:border-stone-800 rounded-xs">
-                    <span className="text-[11px] font-semibold text-stone-500 block mb-1">মোট আয় (১০০% গ্রস)</span>
-                    <span className="text-xl font-bold font-serif text-stone-900 dark:text-stone-100 tabular-nums">
-                      ৳ {toBn(totals.gross)}
-                    </span>
-                  </div>
-                  <div className="bg-emerald-50/70 dark:bg-emerald-950/20 p-3.5 border border-emerald-200 dark:border-emerald-900/60 rounded-xs">
-                    <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 block mb-1">
-                      কন্ট্রিবিউটরদের অংশ ({toBn(70)}%)
-                    </span>
-                    <span className="text-xl font-bold font-serif text-emerald-800 dark:text-emerald-300 tabular-nums">
-                      ৳ {toBn(totals.userShare)}
-                    </span>
-                  </div>
-                  <div className="bg-amber-50/70 dark:bg-amber-950/20 p-3.5 border border-amber-200 dark:border-amber-900/60 rounded-xs">
-                    <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 block mb-1">
-                      ওয়েবসাইটের অংশ ({toBn(30)}%)
-                    </span>
-                    <span className="text-xl font-bold font-serif text-amber-900 dark:text-amber-200 tabular-nums">
-                      ৳ {toBn(totals.websiteShare)}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Per-Contributor Revenue Split Table */}
-                <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xs p-4 space-y-3">
-                  <h2 className="text-sm font-bold font-serif text-stone-900 dark:text-stone-100">
-                    কার আয় কত পার্সেন্ট ও মোট হিসাব ({toBn(contributors.length)} জন)
-                  </h2>
-                  {contributors.length === 0 ? (
-                    <p className="text-xs text-stone-500">এখনো কোনো ইউজার কন্ট্রিবিউটর পোস্ট পাওয়া যায়নি।</p>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300">
-                          <tr>
-                            <th className="py-2 px-2.5">কন্ট্রিবিউটর / লেখক</th>
-                            <th className="py-2 px-2.5">পোস্ট</th>
-                            <th className="py-2 px-2.5">মোট ভিউ</th>
-                            <th className="py-2 px-2.5">গ্রস (১০০%)</th>
-                            <th className="py-2 px-2.5 text-emerald-700 dark:text-emerald-400">ইউজার অংশ (৭০%)</th>
-                            <th className="py-2 px-2.5 text-amber-700 dark:text-amber-400">ওয়েবসাইট অংশ (৩০%)</th>
-                            <th className="py-2 px-2.5">পরিশোধিত</th>
-                            <th className="py-2 px-2.5">বকেয়া (উত্তোলনযোগ্য)</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
-                          {contributors.map((c) => (
-                            <tr key={c.uid} className="hover:bg-stone-50 dark:hover:bg-stone-800/40">
-                              <td className="py-2 px-2.5">
-                                <p className="font-bold text-stone-900 dark:text-stone-100">{c.name}</p>
-                                <p className="text-[10px] text-stone-500">{c.email}</p>
-                                {c.payoutAccount && (
-                                  <p className="text-[10px] text-rose-700 dark:text-rose-400 font-mono">
-                                    {c.payoutMethod || 'bkash'}: {c.payoutAccount}
-                                  </p>
-                                )}
-                              </td>
-                              <td className="py-2 px-2.5 tabular-nums font-semibold">{toBn(c.articleCount)}টি</td>
-                              <td className="py-2 px-2.5 tabular-nums font-semibold">{toBn(c.totalViews)}</td>
-                              <td className="py-2 px-2.5 tabular-nums">৳ {toBn(c.gross)}</td>
-                              <td className="py-2 px-2.5 tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
-                                ৳ {toBn(c.userShare)} (৭০%)
-                              </td>
-                              <td className="py-2 px-2.5 tabular-nums font-bold text-amber-700 dark:text-amber-400">
-                                ৳ {toBn(c.websiteShare)} (৩০%)
-                              </td>
-                              <td className="py-2 px-2.5 tabular-nums">৳ {toBn(c.approvedPaid)}</td>
-                              <td className="py-2 px-2.5 tabular-nums font-bold">৳ {toBn(c.available)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-
-                {/* Withdrawal Requests Queue */}
-                <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xs p-4 space-y-3">
-                  <h2 className="text-sm font-bold font-serif text-stone-900 dark:text-stone-100">
-                    টাকা উত্তোলনের অনুরোধসমূহ ({toBn(withdrawals.length)}টি)
-                  </h2>
-                  {withdrawals.length === 0 ? (
-                    <p className="text-xs text-stone-500">কোনো উত্তোলনের অনুরোধ এখনো জমা পড়েনি।</p>
-                  ) : (
-                    <div className="divide-y divide-stone-100 dark:divide-stone-800 text-xs">
-                      {withdrawals.map((w) => (
-                        <div
-                          key={w.id}
-                          className="py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
-                        >
-                          <div className="space-y-0.5 min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-bold text-stone-900 dark:text-stone-100">
-                                {w.userName}
-                              </span>
-                              <span className="text-[11px] text-stone-500">({w.userEmail})</span>
-                              <span
-                                className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                  w.status === 'approved'
-                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                                    : w.status === 'rejected'
-                                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
-                                    : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                                }`}
-                              >
-                                {w.status === 'approved'
-                                  ? 'অনুমোদিত'
-                                  : w.status === 'rejected'
-                                  ? 'বাতিল'
-                                  : 'অপেক্ষমাণ'}
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-stone-600 dark:text-stone-300">
-                              পরিমাণ: <strong className="text-stone-900 dark:text-white">৳ {toBn(w.amount)}</strong> · মাধ্যম:{' '}
-                              <strong className="uppercase">{w.method}</strong> · নম্বর:{' '}
-                              <span className="font-mono font-semibold">{w.accountNumber}</span>
-                              {w.accountNote ? ` · নোট: ${w.accountNote}` : ''}
-                            </p>
-                            {w.adminNote && (
-                              <p className="text-[11px] text-stone-500">অ্যাডমিন মন্তব্য: {w.adminNote}</p>
-                            )}
-                          </div>
-
-                          {w.status === 'pending' && (
-                            <div className="flex flex-wrap items-center gap-2 shrink-0">
-                              <input
-                                type="text"
-                                maxLength={200}
-                                value={wdNoteMap[w.id] || ''}
-                                onChange={(e) =>
-                                  setWdNoteMap((prev) => ({ ...prev, [w.id]: e.target.value }))
-                                }
-                                placeholder="মন্তব্য / ট্রানজেকশন আইডি (ঐচ্ছিক)"
-                                className="px-2.5 py-1.5 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded text-[11px] w-48"
-                              />
-                              <button
-                                type="button"
-                                disabled={wdBusyId === w.id}
-                                onClick={() => void handleWithdrawalDecision(w.id, 'approved')}
-                                className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white font-bold rounded text-[11px] cursor-pointer"
-                              >
-                                অনুমোদন
-                              </button>
-                              <button
-                                type="button"
-                                disabled={wdBusyId === w.id}
-                                onClick={() => void handleWithdrawalDecision(w.id, 'rejected')}
-                                className="px-3 py-1.5 bg-rose-800 hover:bg-rose-700 disabled:opacity-50 text-white font-bold rounded text-[11px] cursor-pointer"
-                              >
-                                বাতিল
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })()}
 
           {/* 17. Audit Logs */}
           {activeTab === 'audit-logs' && (

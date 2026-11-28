@@ -72,7 +72,8 @@ export function LeadCard({ article, onClick }: { article: Article; onClick: () =
       <div className="relative aspect-16/9 w-full overflow-hidden bg-stone-100 dark:bg-stone-800">
         <NewsImage
           src={article.featuredImage}
-          alt={article.title}
+          alt={article.imageAlt || article.imageCaption || `${article.title} — ${article.categoryName}`}
+          title={article.title}
           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-102"
         />
         {article.isBreaking && (
@@ -138,7 +139,8 @@ export function GridCard({
       <div className="relative aspect-16/10 w-full overflow-hidden bg-stone-100 dark:bg-stone-800">
         <NewsImage
           src={article.featuredImage}
-          alt={article.title}
+          alt={article.imageAlt || article.imageCaption || `${article.title} — ${article.categoryName}`}
+          title={article.title}
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-102"
         />
       </div>
@@ -189,7 +191,8 @@ export function HorizontalCard({
       <div className="w-28 sm:w-36 md:w-44 shrink-0 aspect-16/10 rounded-xs overflow-hidden bg-stone-100 dark:bg-stone-800">
         <NewsImage
           src={article.featuredImage}
-          alt={article.title}
+          alt={article.imageAlt || article.imageCaption || `${article.title} — ${article.categoryName}`}
+          title={article.title}
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-102"
         />
       </div>
@@ -231,7 +234,8 @@ export function PhotoFeatureCard({ article, onClick }: { article: Article; onCli
     >
       <NewsImage
         src={article.featuredImage}
-        alt={article.title}
+        alt={article.imageAlt || article.imageCaption || `${article.title} — ${article.categoryName}`}
+        title={article.title}
         className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform duration-500"
       />
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent flex flex-col justify-end p-3.5">
@@ -258,7 +262,8 @@ export function VideoFeatureCard({ article, onClick }: { article: Article; onCli
     >
       <NewsImage
         src={article.featuredImage}
-        alt={article.title}
+        alt={article.imageAlt || article.imageCaption || `${article.title} — ${article.categoryName}`}
+        title={article.title}
         className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-500"
       />
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent flex flex-col justify-between p-3.5">

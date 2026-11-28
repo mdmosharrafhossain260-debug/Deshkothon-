@@ -129,22 +129,32 @@ export function AuthModal({ open, onClose, onNavigate }: AuthModalProps) {
                 <div className="text-left text-xs text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded p-3 space-y-2">
                   <p className="font-semibold leading-relaxed">{authError}</p>
                   {typeof window !== 'undefined' && authError.toLowerCase().includes('unauthorized-domain') && (
-                    <div className="pt-1.5 border-t border-rose-200/70 dark:border-rose-800/60 flex items-center justify-between gap-2 text-[11px]">
-                      <code className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-stone-900 font-mono truncate">
-                        {window.location.hostname}
-                      </code>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard?.writeText(window.location.hostname).catch(() => {});
-                          setCopiedHost(true);
-                          setTimeout(() => setCopiedHost(false), 2000);
-                        }}
-                        className="px-2 py-1 rounded bg-rose-900 text-white font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                    <div className="pt-1.5 border-t border-rose-200/70 dark:border-rose-800/60 space-y-2 text-[11px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <code className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-stone-900 font-mono truncate">
+                          {window.location.hostname}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(window.location.hostname).catch(() => {});
+                            setCopiedHost(true);
+                            setTimeout(() => setCopiedHost(false), 2000);
+                          }}
+                          className="px-2 py-1 rounded bg-rose-900 text-white font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                        >
+                          {copiedHost ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                          <span>{copiedHost ? ui('কপি হয়েছে', 'Copied') : ui('ডোমেইন কপি', 'Copy Domain')}</span>
+                        </button>
+                      </div>
+                      <a
+                        href="https://console.firebase.google.com/project/atlantean-isotope-991ww/authentication/settings"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full py-1.5 px-2.5 rounded bg-stone-900 hover:bg-stone-800 text-white font-bold flex items-center justify-center gap-1.5 transition-colors"
                       >
-                        {copiedHost ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                        <span>{copiedHost ? ui('কপি হয়েছে', 'Copied') : ui('ডোমেইন কপি', 'Copy Domain')}</span>
-                      </button>
+                        <span>{ui('Firebase Console-এ ডোমেইন যোগ করুন', 'Open Firebase Authorized Domains')}</span>
+                      </a>
                     </div>
                   )}
                 </div>

@@ -24,6 +24,7 @@ export interface Article {
   content: string;
   featuredImage: string;
   imageCaption?: string;
+  imageAlt?: string;
   imagePhotographer?: string;
   categoryId: string;
   categoryName: string;
