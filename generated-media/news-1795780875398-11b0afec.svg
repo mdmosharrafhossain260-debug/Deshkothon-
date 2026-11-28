@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675" role="img" aria-label="অর্থনীতি">
+  <defs>
+    <linearGradient id="bgSky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#022c22" />
+      <stop offset="55%" stop-color="#065f46" />
+      <stop offset="100%" stop-color="#064e3b" />
+    </linearGradient>
+    <radialGradient id="orbGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.55" />
+      <stop offset="65%" stop-color="#34d399" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0" />
+    </radialGradient>
+    <pattern id="subtleGrid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#6ee7b7" stroke-opacity="0.09" stroke-width="1" />
+    </pattern>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bgSky)" />
+  <rect width="1200" height="675" fill="url(#subtleGrid)" />
+  <circle cx="447" cy="203" r="259.6" fill="url(#orbGlow)" />
+  <circle cx="447" cy="203" r="65" fill="#fbbf24" fill-opacity="0.28" />
+  
+        <path d="M0 560 L1200 560 L1200 675 L0 675 Z" fill="#021712" />
+        <rect x="160" y="420" width="70" height="140" fill="#064e3b" rx="4" />
+        <rect x="280" y="360" width="70" height="200" fill="#064e3b" rx="4" />
+        <rect x="400" y="390" width="70" height="170" fill="#064e3b" rx="4" />
+        <rect x="520" y="300" width="70" height="260" fill="#064e3b" rx="4" />
+        <rect x="640" y="250" width="70" height="310" fill="#064e3b" rx="4" />
+        <rect x="760" y="290" width="70" height="270" fill="#064e3b" rx="4" />
+        <rect x="880" y="200" width="70" height="360" fill="#064e3b" rx="4" />
+        <polyline points="140,450 315,340 435,380 555,275 675,215 795,255 955,155" fill="none" stroke="#fbbf24" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="955" cy="155" r="11" fill="#fbbf24" />
+      
+  <rect x="44" y="42" width="14" height="42" rx="3" fill="#fbbf24" />
+  <text x="72" y="70" fill="#ffffff" fill-opacity="0.92" font-family="'Noto Sans Bengali', 'Hind Siliguri', sans-serif" font-size="26" font-weight="700">অর্থনীতি</text>
+  <text x="1156" y="642" text-anchor="end" fill="#ffffff" fill-opacity="0.55" font-family="sans-serif" font-size="16" font-weight="600">DESHKOTHON EDITORIAL GRAPHIC</text>
+</svg>

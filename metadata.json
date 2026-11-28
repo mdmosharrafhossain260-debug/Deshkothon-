@@ -1,0 +1,6 @@
+{
+  "name": "দেশকথন - DeshKothon",
+  "description": "দেশকথন - বাংলাদেশের শীর্ষস্থানীয় আধুনিক ও বস্তুনিষ্ঠ বাংলা সংবাদ পোর্টাল। সত্যের সাথে মানুষের কথা।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

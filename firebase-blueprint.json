@@ -1,0 +1,673 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Registered reader or admin user account persisted in Firestore across app updates.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 320
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "payoutMethod": {
+          "type": "string",
+          "enum": ["bkash", "nagad", "rocket", "bank"]
+        },
+        "payoutAccount": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"]
+        },
+        "bookmarks": {
+          "type": "array",
+          "description": "Bounded list of bookmarked article IDs (max 200)."
+        },
+        "preferredFontSize": {
+          "type": "string",
+          "enum": ["normal", "large"]
+        },
+        "darkMode": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "bookmarks", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized administrator registry document keyed by UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 320
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "NewsArticle": {
+      "title": "NewsArticle",
+      "description": "News article persisted by administrator in Firestore.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300
+        },
+        "subTitle": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "excerpt": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30000
+        },
+        "featuredImage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "imageCaption": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "imagePhotographer": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "categoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "categoryName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "authorDesignation": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "publishedAt": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "enum": ["published", "draft"]
+        },
+        "isLead": {
+          "type": "boolean"
+        },
+        "isFeatured": {
+          "type": "boolean"
+        },
+        "isPinned": {
+          "type": "boolean"
+        },
+        "isBreaking": {
+          "type": "boolean"
+        },
+        "isTrending": {
+          "type": "boolean"
+        },
+        "viewCount": {
+          "type": "number"
+        },
+        "readingTimeMinutes": {
+          "type": "number"
+        },
+        "tags": {
+          "type": "array"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "slug",
+        "content",
+        "categoryId",
+        "categoryName",
+        "authorName",
+        "status",
+        "publishedAt",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ArticleComment": {
+      "title": "ArticleComment",
+      "description": "Public reader comment on a news article without exposing PII.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "articleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "articleTitle": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["approved", "pending", "rejected"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "articleId", "authorUid", "name", "content", "status", "createdAt", "updatedAt"]
+    },
+    "AdSlotConfig": {
+      "title": "AdSlotConfig",
+      "description": "Advertisement banner slot configuration managed by admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "position": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "isEnabled": {
+          "type": "boolean"
+        },
+        "adType": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "priority": {
+          "type": "number"
+        },
+        "adText": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "targetUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "position", "isEnabled", "adType", "priority", "updatedAt"]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Portal branding and editorial settings persisted by admin.",
+      "type": "object",
+      "properties": {
+        "siteName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "siteNameEn": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "siteDescription": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "faviconUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "epaperPrice": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "epaperEdition": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "editorName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "publisherName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "contactEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "contactPhone": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "officeAddress": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "facebookUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "youtubeUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "instagramUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "xUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "linkedinUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "threadsUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "whatsappChannelUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "telegramUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["siteName", "tagline", "logoUrl", "faviconUrl", "updatedAt"]
+    },
+    "NewsletterSubscriber": {
+      "title": "NewsletterSubscriber",
+      "description": "User newsletter subscription record keyed by user UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 320
+        },
+        "subscribed": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "subscribed", "createdAt", "updatedAt"]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Tracked page view, traffic source, ad impression, or ad click event.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["page_view", "ad_impression", "ad_click"]
+        },
+        "dayKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "monthKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "year": {
+          "type": "number"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "referrerDomain": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "utmSource": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "utmMedium": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "utmCampaign": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "device": {
+          "type": "string",
+          "enum": ["mobile", "desktop", "tablet"]
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "articleId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "articleTitle": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "slotId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "actorUid", "eventType", "dayKey", "monthKey", "year", "source", "device", "createdAt"]
+    },
+    "MonetizationConfig": {
+      "title": "MonetizationConfig",
+      "description": "Admin-configurable ad rates, sponsor income, and historical baseline analytics.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "cpmRate": { "type": "number" },
+        "cpcRate": { "type": "number" },
+        "sponsorToday": { "type": "number" },
+        "sponsorWeek": { "type": "number" },
+        "sponsorMonth": { "type": "number" },
+        "sponsorYear": { "type": "number" },
+        "sponsorLastYear": { "type": "number" },
+        "lastYearViews": { "type": "number" },
+        "lastYearImpressions": { "type": "number" },
+        "lastYearClicks": { "type": "number" },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "cpmRate", "cpcRate", "updatedAt"]
+    },
+    "WithdrawalRequest": {
+      "title": "WithdrawalRequest",
+      "description": "Contributor payout withdrawal request managed by Super Admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "userEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 320
+        },
+        "amount": {
+          "type": "number"
+        },
+        "method": {
+          "type": "string",
+          "enum": ["bkash", "nagad", "rocket", "bank"]
+        },
+        "accountNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "accountNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userUid", "userName", "userEmail", "amount", "method", "accountNumber", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account documents (PII isolated to account owner or admin)."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin authorization registry documents."
+    },
+    "/articles/{articleId}": {
+      "schema": { "$ref": "#/entities/NewsArticle" },
+      "description": "News articles published and updated via the Admin Panel or Creator Studio."
+    },
+    "/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/ArticleComment" },
+      "description": "Reader comments on articles."
+    },
+    "/adSlots/{slotId}": {
+      "schema": { "$ref": "#/entities/AdSlotConfig" },
+      "description": "Advertisement slot overrides managed by admin."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Site-wide configuration document (settings/site)."
+    },
+    "/subscribers/{userId}": {
+      "schema": { "$ref": "#/entities/NewsletterSubscriber" },
+      "description": "Newsletter subscription records per authenticated user."
+    },
+    "/analyticsEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/AnalyticsEvent" },
+      "description": "Page views, traffic source details, ad impressions, and ad clicks."
+    },
+    "/analyticsConfig/{configId}": {
+      "schema": { "$ref": "#/entities/MonetizationConfig" },
+      "description": "Admin-managed ad monetization rates and historical baseline settings."
+    },
+    "/withdrawals/{withdrawalId}": {
+      "schema": { "$ref": "#/entities/WithdrawalRequest" },
+      "description": "Contributor payout withdrawal requests."
+    }
+  }
+}
