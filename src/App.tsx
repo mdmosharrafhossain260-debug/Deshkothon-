@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { StickyBottomAd } from './components/AdBanner';
 import { AdminPanel } from './components/AdminPanel';
 import { ArticleDetail } from './components/ArticleDetail';
@@ -440,6 +441,7 @@ export default function App() {
           <AppContent />
         </LanguageProvider>
       </FirebaseProvider>
+      <Analytics />
     </ErrorBoundary>
   );
 }
