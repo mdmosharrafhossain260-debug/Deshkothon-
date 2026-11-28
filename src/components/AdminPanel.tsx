@@ -53,7 +53,8 @@ import {
   getArticleViewBonus,
   INITIAL_HOMEPAGE_SECTIONS,
 } from '../data/newsStore';
-import type { AdSlot, Article, Category, CommentItem, PageRoute, UserAccount } from '../types/news';
+import type { AdNetworkId, AdSlot, Article, Category, CommentItem, PageRoute, UserAccount } from '../types/news';
+import { AD_NETWORKS, getAdNetworkOption } from '../utils/adNetworks';
 import {
   getDateKeys,
   getLast7DayKeys,
@@ -202,6 +203,12 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
   // Users & Comments
   const [usersList, setUsersList] = useState<UserAccount[]>([]);
   const [commentsList, setCommentsList] = useState<CommentItem[]>([]);
+  const [adSearch, setAdSearch] = useState('');
+  const [adNetworkFilter, setAdNetworkFilter] = useState<'all' | AdNetworkId>('all');
+  const [newAdId, setNewAdId] = useState('');
+  const [newAdName, setNewAdName] = useState('');
+  const [newAdPosition, setNewAdPosition] = useState('custom_slot');
+  const [newAdNetwork, setNewAdNetwork] = useState<AdNetworkId>('custom');
 
   // News list filters & pagination
   const [newsSearch, setNewsSearch] = useState('');
@@ -339,27 +346,34 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
     []
   );
 
-  const mergedAds = useMemo<AdSlot[]>(
-    () =>
-      PRESET_SLOTS.map((p) => {
-        const existing = adSlots.find((s) => s.id === p.id);
-        return (
-          existing || {
-            id: p.id,
-            name: p.name,
-            position: p.position,
-            isEnabled: true,
-            adType: p.adType || 'banner',
-            priority: 1,
-            adText: p.defaultText || `${p.name} · দেশকথন ডিজিটাল বিজ্ঞাপন`,
-            imageUrl:
-              p.defaultImage || '/src/assets/images/business_chattogram_port_1795069583082.jpg',
-            targetUrl: '#contact',
-          }
-        );
-      }),
-    [adSlots]
-  );
+  const mergedAds = useMemo<AdSlot[]>(() => {
+    const byId = new Map<string, AdSlot>();
+    PRESET_SLOTS.forEach((p, idx) => {
+      const existing = adSlots.find((s) => s.id === p.id);
+      byId.set(
+        p.id,
+        existing || {
+          id: p.id,
+          name: p.name,
+          position: p.position,
+          isEnabled: true,
+          adType: p.adType || 'banner',
+          adNetwork: 'custom',
+          priority: idx + 1,
+          adText: p.defaultText || `${p.name} · দেশকথন ডিজিটাল বিজ্ঞাপন`,
+          imageUrl:
+            p.defaultImage || '/src/assets/images/business_chattogram_port_1795069583082.jpg',
+          targetUrl: '#contact',
+        }
+      );
+    });
+    adSlots.forEach((s) => {
+      if (!byId.has(s.id)) {
+        byId.set(s.id, { adNetwork: 'custom', ...s });
+      }
+    });
+    return Array.from(byId.values());
+  }, [adSlots]);
 
   // Real-time Analytics Aggregation across Today, This Week, This Month, This Year, Last Year
   const analyticsSummary = useMemo(() => {
@@ -619,9 +633,24 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
                   </p>
                 </div>
                 {authError && (
-                  <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 p-2 rounded border border-rose-200 dark:border-rose-900">
-                    {authError}
-                  </p>
+                  <div className="text-left text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 p-3 rounded border border-rose-200 dark:border-rose-900 space-y-2">
+                    <p>{authError}</p>
+                    {typeof window !== 'undefined' && authError.toLowerCase().includes('unauthorized-domain') && (
+                      <div className="pt-1.5 border-t border-rose-200/70 dark:border-rose-800/60 flex items-center justify-between gap-2 text-[11px]">
+                        <code className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-stone-900 font-mono truncate">
+                          {window.location.hostname}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => copyText('auth-host', window.location.hostname)}
+                          className="px-2 py-1 rounded bg-rose-900 text-white font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                        >
+                          {copiedId === 'auth-host' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                          <span>{copiedId === 'auth-host' ? 'কপি হয়েছে' : 'ডোমেইন কপি'}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 )}
                 <button
                   type="button"
@@ -755,11 +784,57 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
     }
   };
 
-  const handleSaveAdText = async (slot: AdSlot, adText: string, imageUrl: string, targetUrl: string) => {
+  const handleSaveAdSlot = async (
+    slot: AdSlot,
+    patch: {
+      adNetwork: AdNetworkId;
+      desktopCode: string;
+      mobileCode: string;
+      adText: string;
+      imageUrl: string;
+      targetUrl: string;
+    }
+  ) => {
     setBusy(true);
     try {
-      await saveAdminAdSlot({ ...slot, adText, imageUrl, targetUrl });
-      showNotice(`${slot.id} বিজ্ঞাপন তথ্য Firebase-এ সংরক্ষিত হয়েছে।`);
+      await saveAdminAdSlot({
+        ...slot,
+        adNetwork: patch.adNetwork,
+        desktopCode: patch.desktopCode,
+        mobileCode: patch.mobileCode,
+        adText: patch.adText,
+        imageUrl: patch.imageUrl,
+        targetUrl: patch.targetUrl,
+      });
+      showNotice(`${slot.id} (${getAdNetworkOption(patch.adNetwork).shortLabel}) Firebase-এ সংরক্ষিত হয়েছে।`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCreateNewAdSlot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanId = newAdId.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '-');
+    if (!cleanId || !newAdName.trim()) return;
+    setBusy(true);
+    try {
+      await saveAdminAdSlot({
+        id: cleanId,
+        name: newAdName.trim(),
+        position: newAdPosition.trim() || 'custom',
+        isEnabled: true,
+        adType: 'banner',
+        adNetwork: newAdNetwork,
+        desktopCode: '',
+        mobileCode: '',
+        priority: mergedAds.length + 1,
+        adText: `${newAdName.trim()} · দেশকথন বিজ্ঞাপন`,
+        imageUrl: '/src/assets/images/business_chattogram_port_1795069583082.jpg',
+        targetUrl: '#contact',
+      });
+      setNewAdId('');
+      setNewAdName('');
+      showNotice(`${cleanId} নতুন বিজ্ঞাপন স্লট তৈরি ও সংরক্ষিত হয়েছে।`);
     } finally {
       setBusy(false);
     }
@@ -2237,29 +2312,140 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
           )}
 
           {/* 8. Advertisements Manager */}
-          {activeTab === 'advertisements' && (
-            <div className="space-y-5">
-              <div className="border-b border-stone-200 dark:border-stone-800 pb-4">
-                <h1 className="text-2xl font-bold font-serif text-stone-900 dark:text-stone-100">
-                  বিজ্ঞাপন ব্যবস্থাপনা
-                </h1>
-                <p className="text-xs text-stone-500 mt-0.5">
-                  হোমপেজ, একক সংবাদ, বিভাগীয় পাতা, সর্বশেষ পাতা ও ফুটারের সকল বিজ্ঞাপন স্লট নিয়ন্ত্রণ করুন
-                </p>
+          {activeTab === 'advertisements' && (() => {
+            const filteredSlots = mergedAds.filter((slot) => {
+              const slotNetwork: AdNetworkId = slot.adNetwork || 'custom';
+              const matchNet = adNetworkFilter === 'all' || slotNetwork === adNetworkFilter;
+              const q = adSearch.trim().toLowerCase();
+              const matchQuery =
+                !q ||
+                slot.id.toLowerCase().includes(q) ||
+                slot.name.toLowerCase().includes(q) ||
+                slot.position.toLowerCase().includes(q);
+              return matchNet && matchQuery;
+            });
+
+            return (
+              <div className="space-y-5">
+                <div className="border-b border-stone-200 dark:border-stone-800 pb-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div>
+                    <h1 className="text-2xl font-bold font-serif text-stone-900 dark:text-stone-100">
+                      বিজ্ঞাপন ব্যবস্থাপনা (মাল্টি-নেটওয়ার্ক ও কাস্টম লোকাল অ্যাড)
+                    </h1>
+                    <p className="text-xs text-stone-500 mt-0.5">
+                      প্রতিটি বিজ্ঞাপন স্লটে Google AdSense, Mediavine, Raptive, Adsterra, Monetag, Media.net, Ezoic, PropellerAds, HilltopAds, Infolinks অথবা নিজস্ব কাস্টম লোকাল বিজ্ঞাপন সেট করুন।
+                    </p>
+                  </div>
+                  <span className="px-3 py-1 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-300 rounded text-xs font-bold shrink-0">
+                    মোট স্লট: {toBn(mergedAds.length)}টি · সক্রিয়: {toBn(mergedAds.filter((s) => s.isEnabled !== false).length)}টি
+                  </span>
+                </div>
+
+                {/* Supported Networks Overview */}
+                <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 p-3.5 rounded-xs space-y-2.5 text-xs">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {AD_NETWORKS.map((net) => (
+                      <button
+                        key={net.id}
+                        type="button"
+                        onClick={() =>
+                          setAdNetworkFilter((prev) => (prev === net.id ? 'all' : net.id))
+                        }
+                        className={`px-2 py-1 rounded text-[11px] font-semibold border transition-colors cursor-pointer ${
+                          adNetworkFilter === net.id
+                            ? 'bg-rose-900 text-white border-rose-900'
+                            : 'bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border-stone-200 dark:border-stone-700 hover:border-rose-700'
+                        }`}
+                      >
+                        {net.label}
+                      </button>
+                    ))}
+                    {adNetworkFilter !== 'all' && (
+                      <button
+                        type="button"
+                        onClick={() => setAdNetworkFilter('all')}
+                        className="px-2 py-1 rounded text-[11px] font-bold text-rose-800 dark:text-rose-400 underline cursor-pointer"
+                      >
+                        সব নেটওয়ার্ক দেখুন
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 pt-2 border-t border-stone-100 dark:border-stone-800">
+                    <div className="lg:col-span-4 relative">
+                      <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-2.5" />
+                      <input
+                        type="text"
+                        value={adSearch}
+                        onChange={(e) => setAdSearch(e.target.value)}
+                        placeholder="স্লট আইডি বা নাম দিয়ে খুঁজুন (যেমন AD-01, sidebar)..."
+                        className="w-full pl-8 pr-3 py-1.5 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded text-xs"
+                      />
+                    </div>
+                    <form
+                      onSubmit={(e) => void handleCreateNewAdSlot(e)}
+                      className="lg:col-span-8 flex flex-wrap items-center gap-2"
+                    >
+                      <input
+                        type="text"
+                        maxLength={40}
+                        value={newAdId}
+                        onChange={(e) => setNewAdId(e.target.value)}
+                        placeholder="নতুন স্লট ID (যেমন AD-26)"
+                        className="w-36 px-2.5 py-1.5 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded text-xs font-mono"
+                      />
+                      <input
+                        type="text"
+                        maxLength={120}
+                        value={newAdName}
+                        onChange={(e) => setNewAdName(e.target.value)}
+                        placeholder="নতুন স্লটের নাম..."
+                        className="flex-1 min-w-[150px] px-2.5 py-1.5 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded text-xs"
+                      />
+                      <input
+                        type="text"
+                        maxLength={60}
+                        value={newAdPosition}
+                        onChange={(e) => setNewAdPosition(e.target.value)}
+                        placeholder="পজিশন (custom_slot)"
+                        className="w-32 px-2.5 py-1.5 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded text-xs font-mono"
+                      />
+                      <select
+                        value={newAdNetwork}
+                        onChange={(e) => setNewAdNetwork(e.target.value as AdNetworkId)}
+                        className="px-2.5 py-1.5 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded text-xs"
+                      >
+                        {AD_NETWORKS.map((n) => (
+                          <option key={n.id} value={n.id}>
+                            {n.label}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="submit"
+                        disabled={busy || !newAdId.trim() || !newAdName.trim()}
+                        className="px-3 py-1.5 bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 font-bold rounded text-xs disabled:opacity-50 cursor-pointer"
+                      >
+                        + নতুন স্লট যোগ
+                      </button>
+                    </form>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {filteredSlots.map((slot) => (
+                    <AdSlotEditorCard
+                      key={slot.id}
+                      slot={slot}
+                      busy={busy}
+                      onToggle={() => void handleToggleAd(slot)}
+                      onSave={(patch) => void handleSaveAdSlot(slot, patch)}
+                    />
+                  ))}
+                </div>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {mergedAds.map((slot) => (
-                  <AdSlotEditorCard
-                    key={slot.id}
-                    slot={slot}
-                    busy={busy}
-                    onToggle={() => void handleToggleAd(slot)}
-                    onSave={(text, img, url) => void handleSaveAdText(slot, text, img, url)}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* 9. Media Library */}
           {activeTab === 'media' && (
@@ -3127,21 +3313,45 @@ function AdSlotEditorCard({
   slot: AdSlot;
   busy: boolean;
   onToggle: () => void;
-  onSave: (adText: string, imageUrl: string, targetUrl: string) => void;
+  onSave: (patch: {
+    adNetwork: AdNetworkId;
+    desktopCode: string;
+    mobileCode: string;
+    adText: string;
+    imageUrl: string;
+    targetUrl: string;
+  }) => void;
 }) {
+  const [adNetwork, setAdNetwork] = useState<AdNetworkId>(slot.adNetwork || 'custom');
+  const [desktopCode, setDesktopCode] = useState(slot.desktopCode || '');
+  const [mobileCode, setMobileCode] = useState(slot.mobileCode || '');
   const [adText, setAdText] = useState(slot.adText || '');
   const [imageUrl, setImageUrl] = useState(slot.imageUrl || '');
   const [targetUrl, setTargetUrl] = useState(slot.targetUrl || '');
 
   useEffect(() => {
+    setAdNetwork(slot.adNetwork || 'custom');
+    setDesktopCode(slot.desktopCode || '');
+    setMobileCode(slot.mobileCode || '');
     setAdText(slot.adText || '');
     setImageUrl(slot.imageUrl || '');
     setTargetUrl(slot.targetUrl || '');
-  }, [slot.adText, slot.imageUrl, slot.targetUrl]);
+  }, [slot.adNetwork, slot.desktopCode, slot.mobileCode, slot.adText, slot.imageUrl, slot.targetUrl]);
 
   const isVideoSlot = slot.id === 'AD-VIDEO-ENTRY' || slot.adType === 'video';
   const isNotifySlot =
     slot.id === 'AD-NOTIFY' || slot.id === 'AD-NOTIFY-2' || slot.adType === 'notification';
+  const networkMeta = getAdNetworkOption(adNetwork);
+
+  const LOCAL_BANNER_PRESETS = [
+    { label: 'লোকাল ব্যানার নির্বাচন (দ্রুত প্রিসেট)...', value: '' },
+    { label: 'ব্যবসা ও বন্দর ব্যানার', value: '/src/assets/images/business_chattogram_port_1795069583082.jpg' },
+    { label: 'ঢাকা মেট্রো ব্যানার', value: '/src/assets/images/hero_dhaka_metro_1795069583224.jpg' },
+    { label: 'প্রযুক্তি ল্যাব ব্যানার', value: '/src/assets/images/tech_dhaka_lab_1795069582524.jpg' },
+    { label: 'জাতীয় সংসদ ব্যানার', value: '/src/assets/images/politics_parliament_1795069582288.jpg' },
+    { label: 'ক্রিকেট স্টেডিয়াম ব্যানার', value: '/src/assets/images/sports_cricket_1795069582822.jpg' },
+    { label: 'আন্তর্জাতিক সামিট ব্যানার', value: '/src/assets/images/international_summit_1795069582862.jpg' },
+  ];
 
   return (
     <div
@@ -3151,15 +3361,18 @@ function AdSlotEditorCard({
           : 'border-stone-200 dark:border-stone-800'
       }`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <div className="flex items-center gap-1.5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className="font-mono text-[10px] text-rose-800 dark:text-rose-400 font-bold">
               {slot.id}
             </span>
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-semibold">
+              {networkMeta.shortLabel}
+            </span>
             {isVideoSlot && (
               <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-bold">
-                ভিডিও অ্যাড (ওয়েবসাইটে ঢুকলেই)
+                ভিডিও অ্যাড
               </span>
             )}
             {isNotifySlot && (
@@ -3168,7 +3381,7 @@ function AdSlotEditorCard({
               </span>
             )}
           </div>
-          <h4 className="font-bold text-stone-900 dark:text-stone-100 mt-0.5">{slot.name}</h4>
+          <h4 className="font-bold text-stone-900 dark:text-stone-100 mt-0.5 leading-snug">{slot.name}</h4>
         </div>
         <button
           type="button"
@@ -3183,55 +3396,183 @@ function AdSlotEditorCard({
           {slot.isEnabled ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
         </button>
       </div>
-      <input
-        type="text"
-        maxLength={300}
-        value={adText}
-        onChange={(e) => setAdText(e.target.value)}
-        placeholder={
-          isVideoSlot
-            ? 'ভিডিও বিজ্ঞাপনের শিরোনাম / বার্তা...'
-            : isNotifySlot
-            ? 'নোটিফিকেশন বিজ্ঞাপনের বার্তা...'
-            : 'বিজ্ঞাপনের লেখা...'
-        }
-        className="w-full px-2.5 py-1.5 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded"
-      />
-      <input
-        type="text"
-        maxLength={500}
-        value={imageUrl}
-        onChange={(e) => setImageUrl(e.target.value)}
-        placeholder={
-          isVideoSlot
-            ? 'ভিডিও URL (MP4 / WebM / YouTube লিংক)...'
-            : isNotifySlot
-            ? 'নোটিফিকেশন থাম্বনেইল ইমেজ লিংক...'
-            : 'ইমেজ লিংক...'
-        }
-        className="w-full px-2.5 py-1.5 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded"
-      />
-      {isVideoSlot && (
-        <p className="text-[10px] text-stone-500">
-          সরাসরি MP4/WebM অথবা YouTube ভিডিও লিংক দিলে ওয়েবসাইটে ঢোকার সাথে সাথে উপরে ভিডিও প্লে হবে।
-        </p>
+
+      {/* Ad Network Selector */}
+      <div className="space-y-1">
+        <label className="text-[11px] font-bold text-stone-600 dark:text-stone-300 block">
+          বিজ্ঞাপন নেটওয়ার্ক / উৎস নির্বাচন করুন
+        </label>
+        <select
+          value={adNetwork}
+          onChange={(e) => setAdNetwork(e.target.value as AdNetworkId)}
+          className="w-full px-2.5 py-1.5 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded font-semibold text-stone-900 dark:text-stone-100"
+        >
+          {AD_NETWORKS.map((net) => (
+            <option key={net.id} value={net.id}>
+              {net.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {adNetwork !== 'custom' ? (
+        <div className="space-y-2 p-2.5 bg-stone-50 dark:bg-stone-950/60 border border-stone-200 dark:border-stone-800 rounded">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-snug">
+              {networkMeta.placeholderHint}
+            </p>
+            {networkMeta.exampleCode && !desktopCode.trim() && (
+              <button
+                type="button"
+                onClick={() => setDesktopCode(networkMeta.exampleCode)}
+                className="px-2 py-0.5 rounded bg-stone-200 dark:bg-stone-800 hover:bg-rose-900 hover:text-white text-[10px] font-bold shrink-0 cursor-pointer"
+              >
+                নমুনা কোড বসাও
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[11px] font-bold text-stone-700 dark:text-stone-300 block">
+              ডেস্কটপ ও প্রধান অ্যাড কোড ({networkMeta.shortLabel} HTML/Script/Tag)
+            </label>
+            <textarea
+              rows={4}
+              maxLength={8000}
+              value={desktopCode}
+              onChange={(e) => setDesktopCode(e.target.value)}
+              placeholder={networkMeta.exampleCode || `<script>...</script> অথবা <div>...</div> কোড দিন`}
+              className="w-full p-2 bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded font-mono text-[11px]"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold text-stone-600 dark:text-stone-400 block">
+              মোবাইল অ্যাড কোড (ঐচ্ছিক — খালি রাখলে সব ডিভাইসে উপরের কোডই চলবে)
+            </label>
+            <textarea
+              rows={2}
+              maxLength={8000}
+              value={mobileCode}
+              onChange={(e) => setMobileCode(e.target.value)}
+              placeholder="মোবাইলের জন্য আলাদা সাইজ বা জোন কোড থাকলে দিন..."
+              className="w-full p-2 bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded font-mono text-[11px]"
+            />
+          </div>
+
+          <details className="pt-1 text-[11px] text-stone-500">
+            <summary className="cursor-pointer font-semibold hover:text-stone-800 dark:hover:text-stone-200">
+              কাস্টম লোকাল ব্যাকআপ তথ্য (ঐচ্ছিক)
+            </summary>
+            <div className="mt-2 space-y-2">
+              <input
+                type="text"
+                maxLength={300}
+                value={adText}
+                onChange={(e) => setAdText(e.target.value)}
+                placeholder="ব্যাকআপ শিরোনাম..."
+                className="w-full px-2.5 py-1.5 bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded"
+              />
+              <input
+                type="text"
+                maxLength={500}
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                placeholder="ব্যাকআপ ইমেজ/ভিডিও লিংক..."
+                className="w-full px-2.5 py-1.5 bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded"
+              />
+              <input
+                type="text"
+                maxLength={500}
+                value={targetUrl}
+                onChange={(e) => setTargetUrl(e.target.value)}
+                placeholder="ব্যাকআপ টার্গেট লিংক..."
+                className="w-full px-2.5 py-1.5 bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 rounded"
+              />
+            </div>
+          </details>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <input
+            type="text"
+            maxLength={300}
+            value={adText}
+            onChange={(e) => setAdText(e.target.value)}
+            placeholder={
+              isVideoSlot
+                ? 'ভিডিও বিজ্ঞাপনের শিরোনাম / বার্তা...'
+                : isNotifySlot
+                ? 'নোটিফিকেশন বিজ্ঞাপনের বার্তা...'
+                : 'কাস্টম লোকাল বিজ্ঞাপনের শিরোনাম...'
+            }
+            className="w-full px-2.5 py-1.5 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded"
+          />
+          <div className="space-y-1.5">
+            <input
+              type="text"
+              maxLength={500}
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+              placeholder={
+                isVideoSlot
+                  ? 'ভিডিও URL (MP4 / WebM / YouTube লিংক)...'
+                  : isNotifySlot
+                  ? 'নোটিফিকেশন থাম্বনেইল ইমেজ লিংক...'
+                  : 'লোকাল বা এক্সটার্নাল ইমেজ লিংক...'
+              }
+              className="w-full px-2.5 py-1.5 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded"
+            />
+            {!isVideoSlot && (
+              <select
+                value=""
+                onChange={(e) => {
+                  if (e.target.value) setImageUrl(e.target.value);
+                }}
+                className="w-full px-2.5 py-1 bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded text-[11px] text-stone-600 dark:text-stone-300"
+              >
+                {LOCAL_BANNER_PRESETS.map((preset) => (
+                  <option key={preset.label} value={preset.value}>
+                    {preset.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          {isVideoSlot && (
+            <p className="text-[10px] text-stone-500">
+              সরাসরি MP4/WebM অথবা YouTube ভিডিও লিংক দিলে ওয়েবসাইটে ঢোকার সাথে সাথে উপরে ভিডিও প্লে হবে।
+            </p>
+          )}
+          <input
+            type="text"
+            maxLength={500}
+            value={targetUrl}
+            onChange={(e) => setTargetUrl(e.target.value)}
+            placeholder="টার্গেট লিংক (যেমন https://... অথবা #contact)..."
+            className="w-full px-2.5 py-1.5 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded"
+          />
+        </div>
       )}
-      <div className="flex gap-2">
-        <input
-          type="text"
-          maxLength={500}
-          value={targetUrl}
-          onChange={(e) => setTargetUrl(e.target.value)}
-          placeholder="টার্গেট লিংক..."
-          className="flex-1 px-2.5 py-1.5 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded"
-        />
+
+      <div className="flex justify-end pt-1">
         <button
           type="button"
           disabled={busy}
-          onClick={() => onSave(adText, imageUrl, targetUrl)}
-          className="px-3 py-1.5 bg-rose-900 hover:bg-rose-800 text-white font-bold rounded cursor-pointer"
+          onClick={() =>
+            onSave({
+              adNetwork,
+              desktopCode,
+              mobileCode,
+              adText,
+              imageUrl,
+              targetUrl,
+            })
+          }
+          className="px-4 py-1.5 bg-rose-900 hover:bg-rose-800 text-white font-bold rounded cursor-pointer flex items-center gap-1.5"
         >
-          সেভ
+          <Save className="w-3.5 h-3.5" />
+          <span>সেভ করুন</span>
         </button>
       </div>
     </div>

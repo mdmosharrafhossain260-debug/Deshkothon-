@@ -12,6 +12,8 @@ import {
 import { useFirebase } from '../contexts/FirebaseContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import type { AdSlot } from '../types/news';
+import { sanitizeAdHref } from '../utils/adNetworks';
+import { AdNetworkEmbed } from './AdNetworkEmbed';
 import defaultNotifyThumb1 from '../assets/images/hero_dhaka_metro_1795069583224.jpg';
 import defaultNotifyThumb2 from '../assets/images/tech_dhaka_lab_1795069582524.jpg';
 import defaultVideoPoster from '../assets/images/business_chattogram_port_1795069583082.jpg';
@@ -142,11 +144,16 @@ export function NotificationAd({
       aria-label={ui('নোটিফিকেশন বিজ্ঞাপন', 'Notification Advertisement')}
     >
       {activeItems.map((item) => {
+        const hasNetworkCode = Boolean(
+          item.slot?.adNetwork &&
+            item.slot.adNetwork !== 'custom' &&
+            (item.slot.desktopCode?.trim() || item.slot.mobileCode?.trim())
+        );
         const headline = item.slot?.adText?.trim()
           ? t(item.slot.adText.trim())
           : ui(item.defaultHeadlineBn, item.defaultHeadlineEn);
         const thumbUrl = item.slot?.imageUrl?.trim() || item.defaultThumb;
-        const targetUrl = item.slot?.targetUrl?.trim() || '#contact';
+        const targetUrl = sanitizeAdHref(item.slot?.targetUrl?.trim() || '#contact');
         const isExternal = targetUrl.startsWith('http');
 
         const handleClick = () => {
@@ -186,54 +193,60 @@ export function NotificationAd({
               </button>
             </div>
 
-            <div className="p-2.5 flex items-start gap-2.5">
-              <div className="w-14 h-14 rounded overflow-hidden bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shrink-0">
-                <img
-                  src={thumbUrl}
-                  alt={headline}
-                  onError={(e) => {
-                    e.currentTarget.src = item.defaultThumb;
-                  }}
-                  className="w-full h-full object-cover"
-                />
+            {hasNetworkCode && item.slot ? (
+              <div className="p-2">
+                <AdNetworkEmbed slot={item.slot} compact className="my-0!" />
               </div>
+            ) : (
+              <div className="p-2.5 flex items-start gap-2.5">
+                <div className="w-14 h-14 rounded overflow-hidden bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shrink-0">
+                  <img
+                    src={thumbUrl}
+                    alt={headline}
+                    onError={(e) => {
+                      e.currentTarget.src = item.defaultThumb;
+                    }}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
 
-              <div className="flex-1 min-w-0 space-y-1.5">
-                <p className="text-xs font-serif font-bold text-stone-900 dark:text-stone-100 leading-snug line-clamp-2">
-                  {headline}
-                </p>
-                <div className="flex items-center justify-between gap-2">
-                  {isExternal ? (
-                    <a
-                      href={targetUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={handleClick}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-rose-900 hover:bg-rose-800 text-white text-[11px] font-bold rounded transition-colors cursor-pointer"
-                    >
-                      <span>{ui('বিস্তারিত দেখুন', 'View Details')}</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  ) : (
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <p className="text-xs font-serif font-bold text-stone-900 dark:text-stone-100 leading-snug line-clamp-2">
+                    {headline}
+                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    {isExternal ? (
+                      <a
+                        href={targetUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={handleClick}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-rose-900 hover:bg-rose-800 text-white text-[11px] font-bold rounded transition-colors cursor-pointer"
+                      >
+                        <span>{ui('বিস্তারিত দেখুন', 'View Details')}</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleClick}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-rose-900 hover:bg-rose-800 text-white text-[11px] font-bold rounded transition-colors cursor-pointer"
+                      >
+                        <span>{ui('বিস্তারিত দেখুন', 'View Details')}</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={handleClick}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-rose-900 hover:bg-rose-800 text-white text-[11px] font-bold rounded transition-colors cursor-pointer"
+                      onClick={() => dismissOne(item.id)}
+                      className="text-[11px] text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 cursor-pointer"
                     >
-                      <span>{ui('বিস্তারিত দেখুন', 'View Details')}</span>
-                      <ExternalLink className="w-3 h-3" />
+                      {ui('বাদ দিন', 'Dismiss')}
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => dismissOne(item.id)}
-                    className="text-[11px] text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 cursor-pointer"
-                  >
-                    {ui('বাদ দিন', 'Dismiss')}
-                  </button>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
         );
       })}
@@ -280,8 +293,13 @@ export function EntryVideoAd({
         'দেশকথন ডিজিটাল ভিডিও স্পনসরশিপ — আপনার ব্র্যান্ডের ভিডিও বিজ্ঞাপন দেখান সরাসরি প্রথম পাতায়',
         'DeshKothon Digital Video Sponsorship — Showcase your brand video ad directly on the front page'
       );
-  const targetUrl = slot?.targetUrl?.trim() || '#contact';
+  const targetUrl = sanitizeAdHref(slot?.targetUrl?.trim() || '#contact');
   const isExternal = targetUrl.startsWith('http');
+  const hasNetworkCode = Boolean(
+    slot?.adNetwork &&
+      slot.adNetwork !== 'custom' &&
+      (slot.desktopCode?.trim() || slot.mobileCode?.trim())
+  );
 
   useEffect(() => {
     if (!isVisible) return;
@@ -378,7 +396,12 @@ export function EntryVideoAd({
           </button>
         </div>
 
-        {/* Video Stage */}
+        {/* Video Stage or Third-Party Network Stage */}
+        {hasNetworkCode && slot ? (
+          <div className="p-3 bg-stone-950">
+            <AdNetworkEmbed slot={slot} className="my-0! bg-stone-900! border-stone-800!" />
+          </div>
+        ) : (
         <div className="relative aspect-video w-full bg-black overflow-hidden">
           {youtubeId ? (
             <iframe
@@ -469,8 +492,10 @@ export function EntryVideoAd({
             </div>
           )}
         </div>
+        )}
 
         {/* Bottom CTA Footer */}
+        {!hasNetworkCode && (
         <div className="px-4 py-3 bg-stone-900 border-t border-stone-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-xs sm:text-sm font-serif font-semibold text-stone-100 line-clamp-2">
             {title}
@@ -499,6 +524,7 @@ export function EntryVideoAd({
             )}
           </div>
         </div>
+        )}
       </div>
     </div>
   );

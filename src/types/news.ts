@@ -62,12 +62,26 @@ export interface BreakingNewsItem {
   createdAt?: string;
 }
 
+export type AdNetworkId =
+  | 'custom'
+  | 'adsense'
+  | 'mediavine'
+  | 'raptive'
+  | 'adsterra'
+  | 'monetag'
+  | 'medianet'
+  | 'ezoic'
+  | 'propellerads'
+  | 'hilltopads'
+  | 'infolinks';
+
 export interface AdSlot {
   id: string;
   name: string;
   position: string;
   isEnabled: boolean;
   adType: string;
+  adNetwork?: AdNetworkId;
   priority: number;
   adText?: string;
   imageUrl?: string;
@@ -251,5 +265,4 @@ export type PageRoute =
   | 'opinion'
   | 'jobs'
   | 'special'
-  | 'creator'
   | 'admin';

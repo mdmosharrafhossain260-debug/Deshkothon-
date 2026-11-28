@@ -304,6 +304,30 @@
           "type": "string",
           "maxLength": 60
         },
+        "adNetwork": {
+          "type": "string",
+          "enum": [
+            "custom",
+            "adsense",
+            "mediavine",
+            "raptive",
+            "adsterra",
+            "monetag",
+            "medianet",
+            "ezoic",
+            "propellerads",
+            "hilltopads",
+            "infolinks"
+          ]
+        },
+        "desktopCode": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "mobileCode": {
+          "type": "string",
+          "maxLength": 8000
+        },
         "priority": {
           "type": "number"
         },

@@ -9,8 +9,8 @@ import {
   Menu,
   Moon,
   Newspaper,
-  PenSquare,
   Search,
+  ShieldCheck,
   Sun,
   User as UserIcon,
   X,
@@ -18,7 +18,9 @@ import {
 import { useFirebase } from '../contexts/FirebaseContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import type { AdSlot, Category, PageRoute, SiteSettings } from '../types/news';
+import { sanitizeAdHref } from '../utils/adNetworks';
 import { formatBnDate, getBanglaCalendarDate, getIslamicDate, toBn } from '../utils/bengali';
+import { AdNetworkEmbed } from './AdNetworkEmbed';
 
 interface HeaderProps {
   categories: Category[];
@@ -324,12 +326,18 @@ export function Header({
           </div>
 
           <div className="col-span-8 flex items-center justify-end w-full">
-            {headerAd && headerAd.isEnabled !== false && (
-              <button
-                type="button"
-                onClick={() => onNavigate('contact')}
-                className="group relative block w-full overflow-hidden rounded-xs border border-stone-200/90 dark:border-stone-800 shadow-2xs hover:opacity-95 transition-opacity text-left cursor-pointer"
-              >
+            {headerAd && headerAd.isEnabled !== false && (() => {
+              const hasNetworkCode = Boolean(
+                headerAd.adNetwork &&
+                  headerAd.adNetwork !== 'custom' &&
+                  (headerAd.desktopCode?.trim() || headerAd.mobileCode?.trim())
+              );
+              if (hasNetworkCode) {
+                return <AdNetworkEmbed slot={headerAd} compact />;
+              }
+              const href = sanitizeAdHref(headerAd.targetUrl);
+              const isExternal = href.startsWith('http');
+              const adInner = (
                 <div className="relative h-[82px] w-full">
                   <img
                     src={
@@ -357,8 +365,26 @@ export function Header({
                     </span>
                   </div>
                 </div>
-              </button>
-            )}
+              );
+              return isExternal ? (
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group relative block w-full overflow-hidden rounded-xs border border-stone-200/90 dark:border-stone-800 shadow-2xs hover:opacity-95 transition-opacity text-left cursor-pointer"
+                >
+                  {adInner}
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('contact')}
+                  className="group relative block w-full overflow-hidden rounded-xs border border-stone-200/90 dark:border-stone-800 shadow-2xs hover:opacity-95 transition-opacity text-left cursor-pointer"
+                >
+                  {adInner}
+                </button>
+              );
+            })()}
           </div>
         </div>
 
@@ -984,6 +1010,17 @@ export function Header({
                   <LogIn className="w-4 h-4" />
                 )}
               </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('admin')}
+                  className="ml-1 px-2 py-1 rounded bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-[11px] font-bold flex items-center gap-1 hover:bg-stone-800 dark:hover:bg-stone-200 transition-colors cursor-pointer"
+                  title={ui('অ্যাডমিন প্যানেল', 'Admin Panel')}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 dark:text-emerald-700" />
+                  <span className="hidden lg:inline">{ui('অ্যাডমিন', 'Admin')}</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -1092,17 +1129,19 @@ export function Header({
                   <Newspaper className="w-4 h-4 text-amber-300" />
                   <span>{ui('আজকের ই-পেপার (মুদ্রিত সংস্করণ)', "Today's E-Paper (Print Edition)")}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onNavigate('creator');
-                    setMobileOpen(false);
-                  }}
-                  className="col-span-2 flex items-center justify-center gap-2 px-3 py-2.5 rounded bg-stone-900 dark:bg-stone-800 text-white font-bold text-sm shadow-xs"
-                >
-                  <PenSquare className="w-4 h-4 text-amber-300" />
-                  <span>{ui('নিউজ পোস্ট ও আয় প্যানেল', 'Post News & Earnings Panel')}</span>
-                </button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onNavigate('admin');
+                      setMobileOpen(false);
+                    }}
+                    className="col-span-2 flex items-center justify-center gap-2 px-3 py-2.5 rounded bg-stone-900 dark:bg-stone-800 text-white font-bold text-sm shadow-xs cursor-pointer"
+                  >
+                    <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                    <span>{ui('অ্যাডমিন প্যানেল', 'Admin Panel')}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {

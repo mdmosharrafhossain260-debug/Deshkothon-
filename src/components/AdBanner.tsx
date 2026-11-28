@@ -3,6 +3,8 @@ import { ExternalLink, X } from 'lucide-react';
 import { useFirebase } from '../contexts/FirebaseContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import type { AdSlot } from '../types/news';
+import { sanitizeAdHref } from '../utils/adNetworks';
+import { AdNetworkEmbed } from './AdNetworkEmbed';
 import imgBusiness from '../assets/images/business_chattogram_port_1795069583082.jpg';
 import imgMetro from '../assets/images/hero_dhaka_metro_1795069583224.jpg';
 import imgSummit from '../assets/images/international_summit_1795069582862.jpg';
@@ -123,6 +125,23 @@ export function AdBanner({
     ['AD-11', 'AD-21', 'AD-22', 'AD-23'].includes(slotId);
 
   const maxWidthClass = isSidebar ? 'max-w-[340px]' : 'max-w-[970px]';
+  const hasNetworkCode = Boolean(
+    slot &&
+      slot.adNetwork &&
+      slot.adNetwork !== 'custom' &&
+      (slot.desktopCode?.trim() || slot.mobileCode?.trim())
+  );
+
+  if (hasNetworkCode && slot) {
+    return (
+      <div className={`mt-0 mb-2 ad-banner w-full flex flex-col items-center ${className}`}>
+        <div className={`w-full ${maxWidthClass}`}>
+          <AdNetworkEmbed slot={slot} />
+        </div>
+      </div>
+    );
+  }
+
   const fallback = FALLBACK_AD_IMAGES[slotId] || {
     imageUrl: isSidebar ? imgTech : imgBusiness,
     alt: 'বিজ্ঞাপন স্থান',
@@ -131,22 +150,23 @@ export function AdBanner({
 
   const imageSrc = !imgFailed && slot?.imageUrl ? slot.imageUrl : fallback.imageUrl;
   const label = slot?.adText ? t(slot.adText) : t(fallback.alt);
-  const href = slot?.targetUrl || fallback.targetUrl;
+  const href = sanitizeAdHref(slot?.targetUrl || fallback.targetUrl);
+  const isExternal = href.startsWith('http');
 
   return (
     <div className={`mt-0 mb-2 ad-banner w-full flex flex-col items-center ${className}`}>
       <div className={`w-full ${maxWidthClass} flex flex-col items-center`}>
         <a
-          href={href.startsWith('http') ? href : '#'}
-          target={href.startsWith('http') ? '_blank' : undefined}
-          rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
+          href={isExternal ? href : '#'}
+          target={isExternal ? '_blank' : undefined}
+          rel={isExternal ? 'noopener noreferrer' : undefined}
           onClick={(e) => {
             trackAnalyticsEvent({
               eventType: 'ad_click',
               path: typeof window !== 'undefined' ? window.location.pathname : '/',
               slotId,
             });
-            if (!href.startsWith('http')) e.preventDefault();
+            if (!isExternal) e.preventDefault();
           }}
           className="group relative w-full overflow-hidden rounded-xs border border-stone-200 dark:border-stone-800 bg-stone-100 dark:bg-stone-900 shadow-2xs block"
         >
@@ -210,14 +230,46 @@ export function StickyBottomAd({
 
   if (!isVisible || !slot) return null;
 
+  const hasNetworkCode = Boolean(
+    slot.adNetwork &&
+      slot.adNetwork !== 'custom' &&
+      (slot.desktopCode?.trim() || slot.mobileCode?.trim())
+  );
+
+  const safeHref = sanitizeAdHref(slot.targetUrl);
+  const isExternal = safeHref.startsWith('http');
+
   const handleStickyClick = () => {
     trackAnalyticsEvent({
       eventType: 'ad_click',
       path: typeof window !== 'undefined' ? window.location.pathname : '/',
       slotId: slot.id,
     });
-    onNavigateContact();
+    if (!isExternal) {
+      onNavigateContact();
+    }
   };
+
+  if (hasNetworkCode) {
+    return (
+      <div className="fixed bottom-0 left-0 right-0 z-40 bg-stone-900/95 text-white border-t border-stone-700 shadow-2xl backdrop-blur-md px-3 py-1.5 transition-all print:hidden">
+        <div className="max-w-5xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex-1 min-w-0">
+            <AdNetworkEmbed slot={slot} compact className="my-0! bg-stone-950/60! border-stone-700!" />
+          </div>
+          <button
+            type="button"
+            onClick={() => setDismissed(true)}
+            className="p-1.5 text-stone-400 hover:text-white rounded hover:bg-stone-800 transition-colors cursor-pointer shrink-0"
+            title={ui('বন্ধ করুন', 'Close')}
+            aria-label={ui('বিজ্ঞাপন বন্ধ করুন', 'Close advertisement')}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-40 bg-stone-900/95 text-white border-t border-stone-700 shadow-2xl backdrop-blur-md px-3 py-1.5 transition-all print:hidden">
@@ -226,37 +278,76 @@ export function StickyBottomAd({
           <span className="text-[9px] bg-rose-800 text-white font-bold px-1.5 py-0.5 rounded shrink-0 uppercase tracking-widest">
             {ui('বিজ্ঞাপন', 'AD')}
           </span>
-          <button
-            type="button"
-            onClick={handleStickyClick}
-            className="flex items-center gap-3 overflow-hidden group text-left cursor-pointer"
-          >
-            {slot.imageUrl && (
-              <img
-                src={slot.imageUrl}
-                alt={ui('বিজ্ঞাপন ব্যানার', 'Advertisement banner')}
-                className="h-8 sm:h-10 w-16 object-cover rounded shrink-0"
-              />
-            )}
-            <span className="text-xs sm:text-sm text-stone-200 group-hover:text-amber-300 font-medium truncate">
-              {slot.adText
-                ? t(slot.adText)
-                : ui(
-                    'দেশকথন-এর সাথে আপনার ব্র্যান্ডের ডিজিটাল প্রসার নিশ্চিত করুন',
-                    'Grow your brand digitally with DeshKothon'
-                  )}
-            </span>
-          </button>
+          {isExternal ? (
+            <a
+              href={safeHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={handleStickyClick}
+              className="flex items-center gap-3 overflow-hidden group text-left cursor-pointer"
+            >
+              {slot.imageUrl && (
+                <img
+                  src={slot.imageUrl}
+                  alt={ui('বিজ্ঞাপন ব্যানার', 'Advertisement banner')}
+                  className="h-8 sm:h-10 w-16 object-cover rounded shrink-0"
+                />
+              )}
+              <span className="text-xs sm:text-sm text-stone-200 group-hover:text-amber-300 font-medium truncate">
+                {slot.adText
+                  ? t(slot.adText)
+                  : ui(
+                      'দেশকথন-এর সাথে আপনার ব্র্যান্ডের ডিজিটাল প্রসার নিশ্চিত করুন',
+                      'Grow your brand digitally with DeshKothon'
+                    )}
+              </span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={handleStickyClick}
+              className="flex items-center gap-3 overflow-hidden group text-left cursor-pointer"
+            >
+              {slot.imageUrl && (
+                <img
+                  src={slot.imageUrl}
+                  alt={ui('বিজ্ঞাপন ব্যানার', 'Advertisement banner')}
+                  className="h-8 sm:h-10 w-16 object-cover rounded shrink-0"
+                />
+              )}
+              <span className="text-xs sm:text-sm text-stone-200 group-hover:text-amber-300 font-medium truncate">
+                {slot.adText
+                  ? t(slot.adText)
+                  : ui(
+                      'দেশকথন-এর সাথে আপনার ব্র্যান্ডের ডিজিটাল প্রসার নিশ্চিত করুন',
+                      'Grow your brand digitally with DeshKothon'
+                    )}
+              </span>
+            </button>
+          )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={handleStickyClick}
-            className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold text-amber-400 hover:underline px-2 py-1 bg-stone-800 rounded cursor-pointer"
-          >
-            <span>{ui('বিস্তারিত', 'Details')}</span>
-            <ExternalLink className="w-3 h-3" />
-          </button>
+          {isExternal ? (
+            <a
+              href={safeHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={handleStickyClick}
+              className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold text-amber-400 hover:underline px-2 py-1 bg-stone-800 rounded cursor-pointer"
+            >
+              <span>{ui('বিস্তারিত', 'Details')}</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={handleStickyClick}
+              className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold text-amber-400 hover:underline px-2 py-1 bg-stone-800 rounded cursor-pointer"
+            >
+              <span>{ui('বিস্তারিত', 'Details')}</span>
+              <ExternalLink className="w-3 h-3" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setDismissed(true)}

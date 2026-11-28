@@ -4,7 +4,6 @@ import { AdminPanel } from './components/AdminPanel';
 import { ArticleDetail } from './components/ArticleDetail';
 import { AuthModal } from './components/AuthModal';
 import { BreakingTicker } from './components/BreakingTicker';
-import { CreatorStudioPage } from './components/CreatorStudioPage';
 import { EPaperPage } from './components/EPaperPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
@@ -34,7 +33,7 @@ function parseRouteFromPath(): { route: PageRoute; param: string } {
   if (typeof window === 'undefined') return { route: 'home', param: '' };
   const p = window.location.pathname;
   if (p === '/admin') return { route: 'admin', param: '' };
-  if (p === '/creator') return { route: 'creator', param: '' };
+  if (p === '/creator') return { route: 'home', param: '' };
   if (p.startsWith('/article/')) {
     return { route: 'article', param: decodeURIComponent(p.replace('/article/', '')) };
   }
@@ -166,7 +165,7 @@ function AppContent() {
   }, []);
 
   useEffect(() => {
-    if (route === 'admin' || route === 'creator') return;
+    if (route === 'admin') return;
     const navKey = `${route}:${param}`;
     if (lastTrackedRouteRef.current === navKey) return;
     lastTrackedRouteRef.current = navKey;
@@ -195,7 +194,6 @@ function AppContent() {
     try {
       let path = '/';
       if (nextRoute === 'admin') path = '/admin';
-      else if (nextRoute === 'creator') path = '/creator';
       else if (nextRoute === 'epaper') path = '/epaper';
       else if (nextRoute === 'latest') path = '/latest';
       else if (nextRoute === 'photo-gallery') path = '/photos';
@@ -221,10 +219,6 @@ function AppContent() {
           onOpenNewsCardGenerator={(art) => setCardModalArticle(art)}
         />
       );
-    }
-
-    if (route === 'creator') {
-      return <CreatorStudioPage categories={displayCategories} onNavigate={handleNavigate} />;
     }
 
     if (route === 'home') {

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
   Bookmark,
+  Check,
   CheckCircle2,
+  Copy,
   LogIn,
   LogOut,
   Mail,
   MapPin,
-  PenSquare,
   Phone,
   Save,
   ShieldCheck,
@@ -44,6 +45,7 @@ export function AuthModal({ open, onClose, onNavigate }: AuthModalProps) {
   const [bio, setBio] = useState('');
   const [saving, setSaving] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
+  const [copiedHost, setCopiedHost] = useState(false);
   const [tab, setTab] = useState<'profile' | 'bookmarks'>('profile');
 
   useEffect(() => {
@@ -117,15 +119,34 @@ export function AuthModal({ open, onClose, onNavigate }: AuthModalProps) {
                 </h4>
                 <p className="text-xs text-stone-600 dark:text-stone-400 leading-relaxed max-w-sm mx-auto">
                   {ui(
-                    'আপনার প্রোফাইল, সংরক্ষিত সংবাদ, মন্তব্য, নিজের লেখা সংবাদ ও আয় ক্লাউডে সুরক্ষিত থাকবে।',
-                    'Your profile, saved articles, comments, submitted news, and earnings stay securely synced.'
+                    'ভিজিটর হিসেবে আপনার প্রোফাইল, সংরক্ষিত সংবাদ এবং মন্তব্য ক্লাউডে সুরক্ষিত থাকবে। (অ্যাডমিন জিমেইল দিয়ে লগইন করলে অ্যাডমিন প্যানেল অপশন চালু হবে।)',
+                    'Sign in as a visitor to sync your profile, saved articles, and comments. (Signing in with the admin Gmail unlocks the Admin Panel.)'
                   )}
                 </p>
               </div>
 
               {authError && (
-                <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded p-2.5">
-                  {authError}
+                <div className="text-left text-xs text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded p-3 space-y-2">
+                  <p className="font-semibold leading-relaxed">{authError}</p>
+                  {typeof window !== 'undefined' && authError.toLowerCase().includes('unauthorized-domain') && (
+                    <div className="pt-1.5 border-t border-rose-200/70 dark:border-rose-800/60 flex items-center justify-between gap-2 text-[11px]">
+                      <code className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-stone-900 font-mono truncate">
+                        {window.location.hostname}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(window.location.hostname).catch(() => {});
+                          setCopiedHost(true);
+                          setTimeout(() => setCopiedHost(false), 2000);
+                        }}
+                        className="px-2 py-1 rounded bg-rose-900 text-white font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                      >
+                        {copiedHost ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        <span>{copiedHost ? ui('কপি হয়েছে', 'Copied') : ui('ডোমেইন কপি', 'Copy Domain')}</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -163,10 +184,14 @@ export function AuthModal({ open, onClose, onNavigate }: AuthModalProps) {
                     <h4 className="font-bold text-sm text-stone-900 dark:text-stone-100 truncate">
                       {userAccount?.displayName || user.displayName || ui('দেশকথন পাঠক', 'DeshKothon Reader')}
                     </h4>
-                    {isAdmin && (
+                    {isAdmin ? (
                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 text-[10px] font-bold rounded">
                         <ShieldCheck className="w-3 h-3" />
                         {ui('অ্যাডমিন', 'Admin')}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-[10px] font-bold rounded">
+                        {ui('ভিজিটর', 'Visitor')}
                       </span>
                     )}
                   </div>
@@ -186,33 +211,22 @@ export function AuthModal({ open, onClose, onNavigate }: AuthModalProps) {
                 </button>
               </div>
 
-              {/* Contributor News & Income Panel Shortcut */}
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onNavigate('creator');
-                    onClose();
-                  }}
-                  className="flex-1 py-2 px-3 bg-rose-900 hover:bg-rose-800 text-white text-xs font-bold rounded flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <PenSquare className="w-3.5 h-3.5" />
-                  <span>{ui('নিউজ পোস্ট ও আয় প্যানেল', 'Post News & Earnings Panel')}</span>
-                </button>
-                {isAdmin && (
+              {/* Admin Panel Shortcut (Strictly visible only when signed in with Admin Gmail) */}
+              {isAdmin && (
+                <div className="flex">
                   <button
                     type="button"
                     onClick={() => {
                       onNavigate('admin');
                       onClose();
                     }}
-                    className="py-2 px-3 bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-bold rounded flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="w-full py-2.5 px-3 bg-stone-900 dark:bg-stone-100 hover:bg-stone-800 dark:hover:bg-stone-200 text-white dark:text-stone-900 text-xs font-bold rounded flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                   >
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>{ui('অ্যাডমিন প্যানেল', 'Admin Panel')}</span>
+                    <ShieldCheck className="w-4 h-4 text-emerald-400 dark:text-emerald-700" />
+                    <span>{ui('অ্যাডমিন প্যানেল লগইন / প্রবেশ করুন', 'Open Admin Panel')}</span>
                   </button>
-                )}
-              </div>
+                </div>
+              )}
 
               <div className="flex border-b border-stone-200 dark:border-stone-800 text-xs font-bold">
                 <button

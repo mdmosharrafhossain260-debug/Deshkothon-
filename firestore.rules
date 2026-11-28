@@ -140,13 +140,23 @@ service cloud.firestore {
 
     function isValidAdSlotConfig(data, slotId) {
       return data.keys().hasAll(['id', 'name', 'position', 'isEnabled', 'adType', 'priority', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'name', 'position', 'isEnabled', 'adType', 'priority', 'adText', 'imageUrl', 'targetUrl', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'name', 'position', 'isEnabled', 'adType', 'adNetwork',
+          'desktopCode', 'mobileCode', 'priority', 'adText', 'imageUrl',
+          'targetUrl', 'updatedAt'
+        ]) &&
         isValidId(data.id) &&
         data.id == slotId &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
         data.position is string && data.position.size() >= 1 && data.position.size() <= 80 &&
         data.isEnabled is bool &&
         data.adType is string && data.adType.size() >= 1 && data.adType.size() <= 60 &&
+        (!('adNetwork' in data) || data.adNetwork in [
+          'custom', 'adsense', 'mediavine', 'raptive', 'adsterra',
+          'monetag', 'medianet', 'ezoic', 'propellerads', 'hilltopads', 'infolinks'
+        ]) &&
+        (!('desktopCode' in data) || (data.desktopCode is string && data.desktopCode.size() <= 8000)) &&
+        (!('mobileCode' in data) || (data.mobileCode is string && data.mobileCode.size() <= 8000)) &&
         data.priority is number &&
         (!('adText' in data) || (data.adText is string && data.adText.size() <= 300)) &&
         (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500)) &&
@@ -333,32 +343,20 @@ service cloud.firestore {
       allow delete: if isBootstrappedAdmin() && isValidId(adminId);
     }
 
-    // News articles
+    // News articles (Admin-only publishing, editing, and deletion; visitors only read published articles)
     match /articles/{articleId} {
       allow get: if isValidId(articleId) && (
         existing().status == 'published' ||
-        (isSignedIn() && existing().createdByUid == request.auth.uid) ||
         isAdmin()
       );
       allow list: if existing().status == 'published' ||
-        (isSignedIn() && existing().createdByUid == request.auth.uid) ||
         isBootstrappedAdmin();
-      allow create: if isVerifiedUser() &&
+      allow create: if isAdmin() &&
         isValidId(articleId) &&
         isValidNewsArticle(incoming(), articleId) &&
         incoming().createdByUid == request.auth.uid &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        (
-          isAdmin() ||
-          (
-            (!('isLead' in incoming()) || incoming().isLead == false) &&
-            (!('isPinned' in incoming()) || incoming().isPinned == false) &&
-            (!('isFeatured' in incoming()) || incoming().isFeatured == false) &&
-            (!('isBreaking' in incoming()) || incoming().isBreaking == false) &&
-            (!('viewCount' in incoming()) || incoming().viewCount <= 1)
-          )
-        );
+        incoming().updatedAt == request.time;
       allow update: if isVerifiedUser() &&
         isValidId(articleId) &&
         isValidNewsArticle(incoming(), articleId) &&
@@ -369,25 +367,13 @@ service cloud.firestore {
         (
           isAdmin() ||
           (
-            existing().createdByUid == request.auth.uid &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'title', 'subTitle', 'slug', 'excerpt', 'content',
-              'featuredImage', 'imageCaption', 'imagePhotographer',
-              'categoryId', 'categoryName', 'authorName', 'authorDesignation',
-              'readingTimeMinutes', 'tags', 'status', 'updatedAt'
-            ])
-          ) ||
-          (
             existing().status == 'published' &&
             incoming().diff(existing()).affectedKeys().hasOnly(['viewCount', 'updatedAt']) &&
             incoming().viewCount is number &&
             incoming().viewCount == existing().viewCount + 1
           )
         );
-      allow delete: if isValidId(articleId) && (
-        isAdmin() ||
-        (isVerifiedUser() && existing().createdByUid == request.auth.uid)
-      );
+      allow delete: if isValidId(articleId) && isAdmin();
     }
 
     // Reader comments (PII-free)

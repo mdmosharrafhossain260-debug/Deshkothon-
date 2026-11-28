@@ -97,7 +97,6 @@ interface FirebaseContextValue {
   authLoading: boolean;
   authError: string | null;
   articles: Article[];
-  myArticles: Article[];
   adSlots: AdSlot[];
   settings: SiteSettings;
   bookmarks: string[];
@@ -120,15 +119,7 @@ interface FirebaseContextValue {
   submitArticleComment: (article: Article, content: string, authorDisplay?: string) => Promise<CommentItem>;
   saveAdminArticle: (article: Partial<Article> & { title: string; content: string; categoryId: string }) => Promise<Article>;
   deleteAdminArticle: (articleId: string) => Promise<void>;
-  saveUserArticle: (article: Partial<Article> & { title: string; content: string; categoryId: string }) => Promise<Article>;
-  deleteUserArticle: (articleId: string) => Promise<void>;
   trackArticleView: (articleId: string) => Promise<void>;
-  submitWithdrawalRequest: (input: {
-    amount: number;
-    method: PayoutMethod;
-    accountNumber: string;
-    accountNote?: string;
-  }) => Promise<WithdrawalRequest>;
   updateWithdrawalStatus: (
     withdrawalId: string,
     status: 'approved' | 'rejected',
@@ -162,7 +153,6 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   const [authError, setAuthError] = useState<string | null>(null);
 
   const [publishedRemoteArticles, setPublishedRemoteArticles] = useState<Article[]>([]);
-  const [ownRemoteArticles, setOwnRemoteArticles] = useState<Article[]>([]);
   const [remoteAdSlots, setRemoteAdSlots] = useState<Record<string, AdSlot>>({});
   const [remoteSettings, setRemoteSettings] = useState<Partial<SiteSettings> | null>(null);
   const [withdrawals, setWithdrawals] = useState<WithdrawalRequest[]>([]);
@@ -264,7 +254,6 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         }
       } else {
         setUserAccount(null);
-        setOwnRemoteArticles([]);
         setWithdrawals([]);
       }
       setAuthReady(true);
@@ -284,7 +273,6 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
           const artSnap = await getDocs(artQuery);
           if (!cancelled) {
             setPublishedRemoteArticles(artSnap.docs.map((d) => d.data() as Article));
-            setOwnRemoteArticles([]);
           }
         } catch {
           // ignore if public read empty or offline
@@ -343,20 +331,6 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       },
       (err) => handleFirestoreError(err, OperationType.LIST, 'articles')
     );
-
-    let unsubOwnArticles = () => {};
-    if (!isAdmin) {
-      const ownQuery = query(collection(db, 'articles'), where('createdByUid', '==', uid));
-      unsubOwnArticles = onSnapshot(
-        ownQuery,
-        (snap) => {
-          setOwnRemoteArticles(snap.docs.map((d) => d.data() as Article));
-        },
-        (err) => handleFirestoreError(err, OperationType.LIST, `articles?createdByUid=${uid}`)
-      );
-    } else {
-      setOwnRemoteArticles([]);
-    }
 
     const withdrawalQuery = isAdmin
       ? collection(db, 'withdrawals')
@@ -476,7 +450,6 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     return () => {
       unsubUser();
       unsubArticles();
-      unsubOwnArticles();
       unsubWithdrawals();
       unsubAds();
       unsubSettings();
@@ -485,17 +458,10 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     };
   }, [authReady, user, isAdmin]);
 
-  const remoteArticles = useMemo(() => {
-    const byId = new Map<string, Article>();
-    publishedRemoteArticles.forEach((a) => byId.set(a.id, a));
-    ownRemoteArticles.forEach((a) => byId.set(a.id, a));
-    return Array.from(byId.values());
-  }, [publishedRemoteArticles, ownRemoteArticles]);
-
   const articles = useMemo(() => {
     const byId = new Map<string, Article>();
     INITIAL_ARTICLES.forEach((a) => byId.set(a.id, a));
-    remoteArticles.forEach((a) => {
+    publishedRemoteArticles.forEach((a) => {
       if (a.status === 'published') {
         byId.set(a.id, a);
       } else if (isAdmin) {
@@ -506,23 +472,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       (a, b) =>
         new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime()
     );
-  }, [remoteArticles, isAdmin]);
-
-  const myArticles = useMemo(() => {
-    if (!user) return [];
-    const uid = sanitizeId(user.uid);
-    const byId = new Map<string, Article>();
-    remoteArticles.forEach((a) => {
-      if (a.createdByUid === uid) byId.set(a.id, a);
-    });
-    ownRemoteArticles.forEach((a) => {
-      if (a.createdByUid === uid) byId.set(a.id, a);
-    });
-    return Array.from(byId.values()).sort(
-      (a, b) =>
-        new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime()
-    );
-  }, [remoteArticles, ownRemoteArticles, user]);
+  }, [publishedRemoteArticles, isAdmin]);
 
   const adSlots = useMemo(() => {
     const byId = new Map<string, AdSlot>();
@@ -546,8 +496,20 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'লগইন করতে সমস্যা হয়েছে।';
-      setAuthError(msg);
+      const code = typeof err === 'object' && err && 'code' in err ? String((err as { code?: unknown }).code) : '';
+      const rawMsg = err instanceof Error ? err.message : 'লগইন করতে সমস্যা হয়েছে।';
+      if (code === 'auth/unauthorized-domain' || rawMsg.includes('unauthorized-domain')) {
+        const host = typeof window !== 'undefined' ? window.location.hostname : '';
+        setAuthError(
+          `Firebase: Error (auth/unauthorized-domain) — এই ডোমেইনটি (${host}) Firebase Authentication-এ Authorized Domains তালিকায় অনুমোদিত নয়। অনুগ্রহ করে Firebase Console > Authentication > Settings > Authorized domains-এ এই ডোমেইনটি যুক্ত করুন অথবা AI Studio Firebase সেটআপ পুনরায় কনফার্ম করুন।`
+        );
+      } else if (code === 'auth/popup-blocked') {
+        setAuthError('ব্রাউজার পপ-আপ ব্লক করেছে। দয়া করে ব্রাউজার থেকে পপ-আপ Allow করে আবার চেষ্টা করুন।');
+      } else if (code === 'auth/popup-closed-by-user') {
+        setAuthError('Google লগইন পপ-আপটি বন্ধ করা হয়েছে। আবার চেষ্টা করুন।');
+      } else {
+        setAuthError(rawMsg);
+      }
       throw err;
     } finally {
       setAuthLoading(false);
@@ -813,136 +775,6 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const saveUserArticle = async (
-    input: Partial<Article> & { title: string; content: string; categoryId: string }
-  ): Promise<Article> => {
-    if (!user || !user.emailVerified) {
-      throw new Error('সংবাদ প্রকাশ করতে যাচাইকৃত Google অ্যাকাউন্ট দিয়ে লগইন করুন।');
-    }
-    const uid = sanitizeId(user.uid);
-    const id = sanitizeId(input.id || `usr-${Date.now()}-${uid.slice(0, 6)}`);
-    const path = `articles/${id}`;
-    const cat =
-      INITIAL_CATEGORIES.find((c) => c.id === input.categoryId || c.slug === input.categoryId) ||
-      INITIAL_CATEGORIES[0];
-
-    const docRef = doc(db, 'articles', id);
-    const existingSnap = await getDoc(docRef);
-    const nowIso = new Date().toISOString();
-
-    const tags = Array.isArray(input.tags)
-      ? input.tags.map((t) => clampStr(t, 60)).filter(Boolean).slice(0, 15)
-      : [];
-
-    const safeImage = clampStr(input.featuredImage || '/default-article.png', 500) || '/default-article.png';
-    const wordCount = clampStr(input.content, 30000).split(/\s+/).filter(Boolean).length;
-    const readMins = Math.max(1, Math.ceil(wordCount / 180));
-
-    if (existingSnap.exists()) {
-      const existingData = existingSnap.data();
-      if (existingData.createdByUid !== uid && !isAdmin) {
-        throw new Error('আপনি শুধুমাত্র নিজের লেখা সংবাদ সম্পাদনা করতে পারবেন।');
-      }
-      const updatePayload = {
-        title: clampStr(input.title, 300),
-        subTitle: clampStr(input.subTitle, 300),
-        slug: clampStr(
-          existingData.slug || `${id}-${input.title.slice(0, 40).replace(/\s+/g, '-')}`,
-          200
-        ),
-        excerpt: clampStr(input.excerpt || input.content.slice(0, 220), 1000),
-        content: clampStr(input.content, 30000),
-        featuredImage: safeImage,
-        imageCaption: clampStr(input.imageCaption, 400),
-        imagePhotographer: clampStr(
-          input.imagePhotographer || userAccount?.displayName || user.displayName || 'প্রতিনিধি',
-          120
-        ),
-        categoryId: clampStr(cat.id, 64),
-        categoryName: clampStr(cat.name, 120),
-        authorName: clampStr(
-          input.authorName || userAccount?.displayName || user.displayName || 'কনট্রিবিউটর',
-          120
-        ),
-        authorDesignation: clampStr(input.authorDesignation || 'কনট্রিবিউটর প্রতিবেদক', 120),
-        readingTimeMinutes: readMins,
-        tags,
-        status: input.status === 'draft' ? 'draft' : 'published',
-        updatedAt: serverTimestamp(),
-      };
-      try {
-        await updateDoc(docRef, updatePayload);
-      } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, path);
-      }
-      return {
-        ...existingData,
-        ...updatePayload,
-        updatedAt: nowIso,
-      } as unknown as Article;
-    }
-
-    const createPayload = {
-      id,
-      title: clampStr(input.title, 300),
-      subTitle: clampStr(input.subTitle, 300),
-      slug: clampStr(`${id}-${input.title.slice(0, 40).replace(/\s+/g, '-')}`, 200),
-      excerpt: clampStr(input.excerpt || input.content.slice(0, 220), 1000),
-      content: clampStr(input.content, 30000),
-      featuredImage: safeImage,
-      imageCaption: clampStr(input.imageCaption, 400),
-      imagePhotographer: clampStr(
-        input.imagePhotographer || userAccount?.displayName || user.displayName || 'প্রতিনিধি',
-        120
-      ),
-      categoryId: clampStr(cat.id, 64),
-      categoryName: clampStr(cat.name, 120),
-      authorName: clampStr(
-        input.authorName || userAccount?.displayName || user.displayName || 'কনট্রিবিউটর',
-        120
-      ),
-      authorDesignation: clampStr(input.authorDesignation || 'কনট্রিবিউটর প্রতিবেদক', 120),
-      publishedAt: clampStr(nowIso, 60),
-      status: input.status === 'draft' ? 'draft' : 'published',
-      isLead: false,
-      isFeatured: false,
-      isPinned: false,
-      isBreaking: false,
-      isTrending: false,
-      viewCount: 1,
-      readingTimeMinutes: readMins,
-      tags,
-      createdByUid: uid,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
-
-    try {
-      await setDoc(docRef, createPayload);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, path);
-    }
-
-    return {
-      ...createPayload,
-      createdAt: undefined,
-      updatedAt: nowIso,
-    } as unknown as Article;
-  };
-
-  const deleteUserArticle = async (articleId: string) => {
-    if (!user || !user.emailVerified) {
-      throw new Error('লগইন প্রয়োজন।');
-    }
-    const cleanId = sanitizeId(articleId);
-    const path = `articles/${cleanId}`;
-    try {
-      await deleteDoc(doc(db, 'articles', cleanId));
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, path);
-    }
-  };
-
   const trackArticleView = useCallback(async (articleId: string) => {
     const cleanId = sanitizeId(articleId);
     if (!cleanId) return;
@@ -964,59 +796,6 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       // ignore if seed article has no remote doc or offline
     }
   }, []);
-
-  const submitWithdrawalRequest = async (input: {
-    amount: number;
-    method: PayoutMethod;
-    accountNumber: string;
-    accountNote?: string;
-  }): Promise<WithdrawalRequest> => {
-    if (!user || !user.emailVerified) {
-      throw new Error('টাকা উত্তোলনের অনুরোধ করতে লগইন করুন।');
-    }
-    const uid = sanitizeId(user.uid);
-    const id = sanitizeId(`wd-${Date.now()}-${uid.slice(0, 6)}`);
-    const path = `withdrawals/${id}`;
-    const cleanAmount = Math.round(Number(input.amount || 0));
-    if (cleanAmount < 100) {
-      throw new Error('সর্বনিম্ন ১০০ টাকা উত্তোলন করা যাবে।');
-    }
-    const cleanAccount = clampStr(input.accountNumber, 120);
-    if (cleanAccount.length < 3) {
-      throw new Error('সঠিক পেমেন্ট একাউন্ট নম্বর দিন।');
-    }
-
-    const userName = clampStr(
-      userAccount?.displayName || user.displayName || user.email?.split('@')[0] || 'ব্যবহারকারী',
-      120
-    );
-    const userEmail = clampStr(user.email || '', 320);
-
-    const payload = {
-      id,
-      userUid: uid,
-      userName,
-      userEmail,
-      amount: cleanAmount,
-      method: input.method,
-      accountNumber: cleanAccount,
-      accountNote: clampStr(input.accountNote, 300),
-      status: 'pending' as const,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
-
-    try {
-      await setDoc(doc(db, 'withdrawals', id), payload);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, path);
-    }
-
-    return {
-      ...payload,
-      createdAtIso: new Date().toISOString(),
-    };
-  };
 
   const updateWithdrawalStatus = async (
     withdrawalId: string,
@@ -1047,6 +826,9 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       position: clampStr(slot.position || 'custom', 80),
       isEnabled: Boolean(slot.isEnabled),
       adType: clampStr(slot.adType || 'banner', 60),
+      adNetwork: clampStr(slot.adNetwork || 'custom', 40) || 'custom',
+      desktopCode: clampStr(slot.desktopCode, 8000),
+      mobileCode: clampStr(slot.mobileCode, 8000),
       priority: Number(slot.priority || 1),
       adText: clampStr(slot.adText, 300),
       imageUrl: clampStr(slot.imageUrl, 500),
@@ -1370,7 +1152,6 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         authLoading,
         authError,
         articles,
-        myArticles,
         adSlots,
         settings,
         bookmarks,
@@ -1384,10 +1165,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         submitArticleComment,
         saveAdminArticle,
         deleteAdminArticle,
-        saveUserArticle,
-        deleteUserArticle,
         trackArticleView,
-        submitWithdrawalRequest,
         updateWithdrawalStatus,
         saveAdminAdSlot,
         saveAdminSettings,
