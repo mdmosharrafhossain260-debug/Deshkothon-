@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -9,7 +8,6 @@ import {
   Menu,
   Moon,
   Newspaper,
-  Plus,
   Search,
   ShieldCheck,
   Sun,
@@ -479,7 +477,6 @@ export function Header({
               aria-label={isSubscribed ? 'সাবস্ক্রাইবড' : 'সাবস্ক্রাইব'}
               title={isSubscribed ? 'সাবস্ক্রাইব করা আছে — বাতিল করতে ক্লিক করুন' : 'দেশকথন সাবস্ক্রাইব করুন'}
             >
-              {isSubscribed ? <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> : <Plus className="w-3 h-3" />}
               <span>{isSubscribed ? 'সাবস্ক্রাইবড' : 'সাবস্ক্রাইব'}</span>
             </button>
           </div>
@@ -564,7 +561,6 @@ export function Header({
                 aria-label={isSubscribed ? 'সাবস্ক্রাইবড' : 'সাবস্ক্রাইব'}
                 title={isSubscribed ? 'সাবস্ক্রাইব করা আছে — বাতিল করতে ক্লিক করুন' : 'দেশকথন সাবস্ক্রাইব করুন'}
               >
-                {isSubscribed ? <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> : <Plus className="w-3 h-3" />}
                 <span>{isSubscribed ? 'সাবস্ক্রাইবড' : 'সাবস্ক্রাইব'}</span>
               </button>
 
@@ -870,7 +866,6 @@ export function Header({
                 aria-label={isSubscribed ? 'সাবস্ক্রাইবড' : 'সাবস্ক্রাইব'}
                 title={isSubscribed ? 'সাবস্ক্রাইব করা আছে — বাতিল করতে ক্লিক করুন' : 'দেশকথন সাবস্ক্রাইব করুন'}
               >
-                {isSubscribed ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Plus className="w-3.5 h-3.5" />}
                 <span>{isSubscribed ? 'সাবস্ক্রাইবড' : 'সাবস্ক্রাইব'}</span>
               </button>
             </div>

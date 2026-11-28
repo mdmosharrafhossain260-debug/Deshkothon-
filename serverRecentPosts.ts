@@ -23,7 +23,8 @@ export interface RecentPostsCheckResult {
 }
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
-const REQUEST_TIMEOUT_MS = 9000;
+const REQUEST_TIMEOUT_MS = 4000;
+const MAX_SITE_CHECK_MS = 6000;
 const ONE_HOUR_MS = 60 * 60 * 1000;
 const CLOCK_SKEW_BUFFER_MS = 5 * 60 * 1000;
 
@@ -573,12 +574,76 @@ export async function checkRecentPostsForWebsite(rawUrl: string): Promise<Recent
 
   const collected: DiscoveredPost[] = [];
   const checkedSources = new Set<string>();
-  const candidateFeeds: string[] = [];
 
   let resolvedFinalUrl = safeUrl;
-  const primary = await fetchSafeText(safeUrl).catch(() => null);
+  let primarySucceeded = false;
 
-  if (primary) {
+  const origin = safeUrl.origin;
+  const bareHost = safeUrl.hostname.replace(/^www\./i, '');
+  const cleanPath = safeUrl.pathname.replace(/\/+$/, '');
+  const subpathPrefix = cleanPath && cleanPath !== '/' ? `${origin}${cleanPath}` : '';
+  const googleNewsFeedUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(
+    `site:${bareHost}`
+  )}&hl=bn&gl=BD&ceid=BD:bn`;
+
+  const initialProbes = Array.from(
+    new Set([
+      googleNewsFeedUrl,
+      ...(subpathPrefix
+        ? [`${subpathPrefix}/rss.xml`, `${subpathPrefix}/feed`]
+        : []),
+      `${origin}/feed`,
+      `${origin}/rss.xml`,
+      `${origin}/news-sitemap.xml`,
+      `${origin}/wp-json/wp/v2/posts?per_page=20&_fields=id,date_gmt,date,link,title,excerpt`,
+    ])
+  );
+
+  const probeTarget = async (target: string, timeoutMs = REQUEST_TIMEOUT_MS) => {
+    try {
+      const targetUrl = await assertSafeExternalUrl(target);
+      const resp = await fetchSafeText(targetUrl, undefined, timeoutMs);
+      if (!resp) return;
+      const isGoogleNews = targetUrl.hostname === 'news.google.com';
+      const head = resp.text.trimStart().slice(0, 500);
+      if (target.includes('wp-json') || resp.contentType.includes('json') || head.startsWith('[')) {
+        const wp = parseWpJson(resp.text, resp.finalUrl, nowMs);
+        if (wp.length > 0) {
+          collected.push(...wp);
+          checkedSources.add('ওয়ার্ডপ্রেস API');
+        }
+      } else if (
+        resp.contentType.includes('xml') ||
+        head.startsWith('<?xml') ||
+        /<(rss|feed|urlset)\b/i.test(head)
+      ) {
+        const xmlPosts = parseRssOrAtom(
+          resp.text,
+          resp.finalUrl,
+          nowMs,
+          isGoogleNews ? 'গুগল নিউজ ফিড' : 'RSS ফিড'
+        );
+        if (xmlPosts.length > 0) {
+          if (isGoogleNews) {
+            for (const item of xmlPosts) {
+              item.title = cleanGoogleNewsTitle(item.title);
+            }
+          }
+          collected.push(...xmlPosts);
+          checkedSources.add(isGoogleNews ? 'গুগল নিউজ ইনডেক্স' : 'RSS ফিড');
+        }
+      }
+    } catch {
+      // ignore individual probe errors
+    }
+  };
+
+  const discoveredFeeds: string[] = [];
+
+  const primaryTask = (async () => {
+    const primary = await fetchSafeText(safeUrl, undefined, REQUEST_TIMEOUT_MS).catch(() => null);
+    if (!primary) return;
+    primarySucceeded = true;
     resolvedFinalUrl = primary.finalUrl;
     const trimmedPrimary = primary.text.trimStart();
 
@@ -606,77 +671,30 @@ export async function checkRecentPostsForWebsite(rawUrl: string): Promise<Recent
       checkedSources.add('ওয়েব পেজ');
       const { posts: htmlPosts, feedLinks } = parseHtmlPosts(primary.text, primary.finalUrl, nowMs);
       collected.push(...htmlPosts);
-      candidateFeeds.push(...feedLinks);
+      discoveredFeeds.push(...feedLinks);
     }
+  })();
+
+  const parallelTask = Promise.allSettled([
+    primaryTask,
+    ...initialProbes.map((target) => probeTarget(target, REQUEST_TIMEOUT_MS)),
+  ]);
+
+  await Promise.race([
+    parallelTask,
+    new Promise<void>((resolve) => setTimeout(resolve, MAX_SITE_CHECK_MS)),
+  ]);
+
+  // If primary HTML discovered custom feed links not already probed, check up to 3 briefly
+  const extraFeeds = discoveredFeeds.filter((f) => !initialProbes.includes(f)).slice(0, 3);
+  if (extraFeeds.length > 0 && collected.length < 5) {
+    await Promise.race([
+      Promise.allSettled(extraFeeds.map((f) => probeTarget(f, 2500))),
+      new Promise<void>((resolve) => setTimeout(resolve, 2600)),
+    ]);
   }
 
-  // Probe common feed/API paths on origin (and subpath if present) + Google News RSS index for domain
-  const origin = resolvedFinalUrl.origin;
-  const bareHost = resolvedFinalUrl.hostname.replace(/^www\./i, '');
-  const cleanPath = resolvedFinalUrl.pathname.replace(/\/+$/, '');
-  const subpathPrefix = cleanPath && cleanPath !== '/' ? `${origin}${cleanPath}` : '';
-  const googleNewsFeedUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(
-    `site:${bareHost}`
-  )}&hl=bn&gl=BD&ceid=BD:bn`;
-
-  const fallbackPaths = [
-    ...(subpathPrefix
-      ? [`${subpathPrefix}/rss.xml`, `${subpathPrefix}/index.xml`, `${subpathPrefix}/feed`]
-      : []),
-    `${origin}/feed`,
-    `${origin}/rss`,
-    `${origin}/rss.xml`,
-    `${origin}/feed.xml`,
-    `${origin}/atom.xml`,
-    `${origin}/news-sitemap.xml`,
-    `${origin}/sitemap-news.xml`,
-    `${origin}/wp-json/wp/v2/posts?per_page=25&_fields=id,date_gmt,date,link,title,excerpt`,
-    googleNewsFeedUrl,
-  ];
-
-  const feedTargets = Array.from(new Set([...candidateFeeds, ...fallbackPaths])).slice(0, 10);
-  await Promise.allSettled(
-    feedTargets.map(async (target) => {
-      try {
-        const targetUrl = await assertSafeExternalUrl(target);
-        const resp = await fetchSafeText(targetUrl);
-        if (!resp) return;
-        const isGoogleNews = targetUrl.hostname === 'news.google.com';
-        const head = resp.text.trimStart().slice(0, 500);
-        if (target.includes('wp-json') || resp.contentType.includes('json') || head.startsWith('[')) {
-          const wp = parseWpJson(resp.text, resp.finalUrl, nowMs);
-          if (wp.length > 0) {
-            collected.push(...wp);
-            checkedSources.add('ওয়ার্ডপ্রেস API');
-          }
-        } else if (
-          resp.contentType.includes('xml') ||
-          head.startsWith('<?xml') ||
-          /<(rss|feed|urlset)\b/i.test(head)
-        ) {
-          const xmlPosts = parseRssOrAtom(
-            resp.text,
-            resp.finalUrl,
-            nowMs,
-            isGoogleNews ? 'গুগল নিউজ ফিড' : 'RSS ফিড'
-          );
-          if (xmlPosts.length > 0) {
-            if (isGoogleNews) {
-              for (const item of xmlPosts) {
-                item.title = cleanGoogleNewsTitle(item.title);
-              }
-            }
-            collected.push(...xmlPosts);
-            checkedSources.add(isGoogleNews ? 'গুগল নিউজ ইনডেক্স' : 'RSS ফিড');
-          }
-        }
-      } catch {
-        // ignore individual feed probe errors
-      }
-    })
-  );
-
-  if (!primary && collected.length === 0) {
+  if (!primarySucceeded && collected.length === 0) {
     throw new Error('ওয়েবসাইটটি থেকে তথ্য সংগ্রহ করা যায়নি। লিংকটি সঠিক ও উন্মুক্ত কি না যাচাই করুন।');
   }
 
@@ -724,7 +742,7 @@ export async function checkRecentPostsForWebsitesBatch(
 }> {
   const cleanUrls = urls.map((u) => u.trim()).filter(Boolean).slice(0, 25);
   const results: BatchWebsiteCheckItem[] = new Array(cleanUrls.length);
-  const CONCURRENCY = 5;
+  const CONCURRENCY = 10;
 
   for (let start = 0; start < cleanUrls.length; start += CONCURRENCY) {
     const chunk = cleanUrls.slice(start, start + CONCURRENCY);

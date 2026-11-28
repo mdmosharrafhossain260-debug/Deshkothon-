@@ -680,7 +680,7 @@ function AppContent() {
         <div
           role="dialog"
           aria-label="নোটিফিকেশন অনুমতি"
-          className="fixed top-20 right-4 z-[95] max-w-sm w-[calc(100%-2rem)] bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 border-l-4 border-l-rose-800 shadow-2xl rounded-xs p-3.5 animate-in fade-in slide-in-from-right-4"
+          className="fixed top-3 sm:top-4 left-1/2 -translate-x-1/2 z-[95] max-w-md w-[calc(100%-1.5rem)] bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 border-t-4 border-t-rose-800 shadow-2xl rounded-xs p-3.5 animate-in fade-in slide-in-from-top-4"
         >
           <div className="flex items-start gap-3">
             <div className="w-9 h-9 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-400 flex items-center justify-center shrink-0">

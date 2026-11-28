@@ -435,7 +435,21 @@ async function startServer() {
     }
   });
 
-  const recentPostRateMap = new Map<string, number>();
+  const recentPostWindowMap = new Map<string, number[]>();
+  const allowRecentPostBurst = (key: string, maxPer10Sec: number): boolean => {
+    const now = Date.now();
+    const recent = (recentPostWindowMap.get(key) || []).filter((ts) => now - ts < 10_000);
+    if (recent.length >= maxPer10Sec) {
+      recentPostWindowMap.set(key, recent);
+      return false;
+    }
+    recent.push(now);
+    recentPostWindowMap.set(key, recent);
+    if (recentPostWindowMap.size > 500) {
+      recentPostWindowMap.clear();
+    }
+    return true;
+  };
 
   app.post('/api/check-recent-posts', async (req, res) => {
     try {
@@ -447,16 +461,10 @@ async function startServer() {
       }
 
       const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
-      const now = Date.now();
-      const lastReq = recentPostRateMap.get(clientIp) || 0;
-      if (now - lastReq < 1500) {
+      if (!allowRecentPostBurst(`single:${clientIp}`, 12)) {
         return res.status(429).json({
-          error: 'অনুগ্রহ করে ২ সেকেন্ড পর আবার সার্চ করুন।',
+          error: 'অনুগ্রহ করে কয়েক সেকেন্ড পর আবার সার্চ করুন।',
         });
-      }
-      recentPostRateMap.set(clientIp, now);
-      if (recentPostRateMap.size > 500) {
-        recentPostRateMap.clear();
       }
 
       const result = await checkRecentPostsForWebsite(urlInput);
@@ -483,16 +491,10 @@ async function startServer() {
       }
 
       const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
-      const now = Date.now();
-      const lastReq = recentPostRateMap.get(`batch:${clientIp}`) || 0;
-      if (now - lastReq < 3000) {
+      if (!allowRecentPostBurst(`batch:${clientIp}`, 12)) {
         return res.status(429).json({
-          error: 'অনুগ্রহ করে ৩ সেকেন্ড পর আবার সবগুলো ওয়েবসাইট সার্চ করুন।',
+          error: 'অনুগ্রহ করে কয়েক সেকেন্ড পর আবার সবগুলো ওয়েবসাইট সার্চ করুন।',
         });
-      }
-      recentPostRateMap.set(`batch:${clientIp}`, now);
-      if (recentPostRateMap.size > 500) {
-        recentPostRateMap.clear();
       }
 
       const batchResult = await checkRecentPostsForWebsitesBatch(urls);
@@ -561,12 +563,9 @@ async function startServer() {
 
   app.post('/api/subscribe', (req, res) => {
     const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
-    const now = Date.now();
-    const lastReq = recentPostRateMap.get(`sub:${clientIp}`) || 0;
-    if (now - lastReq < 1200) {
+    if (!allowRecentPostBurst(`sub:${clientIp}`, 8)) {
       return res.status(429).json({ error: 'অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।' });
     }
-    recentPostRateMap.set(`sub:${clientIp}`, now);
 
     const outcome = subscribeEmail(GENERATED_MEDIA_DIR, req.body?.email);
     if (!outcome.ok) {

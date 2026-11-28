@@ -449,13 +449,29 @@ export function WebsiteRecentPostsSearch({
       const res = await fetch('/api/check-recent-posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(18000),
         body: JSON.stringify({ url: target }),
       });
 
-      const data = (await res.json()) as RecentPostsResponse;
-      if (!res.ok) {
+      const rawText = await res.text();
+      let data: RecentPostsResponse | null = null;
+      try {
+        data = JSON.parse(rawText) as RecentPostsResponse;
+      } catch {
+        data = null;
+      }
+
+      if (!res.ok || !data) {
         setSearchView(null);
-        setErrorMsg(data?.error || 'ওয়েবসাইটটি যাচাই করা সম্ভব হয়নি।');
+        if (res.status === 404 || rawText.trim().startsWith('<!')) {
+          setErrorMsg(
+            'এই হোস্টিংয়ে ব্যাকএন্ড সার্ভার API (/api/*) সক্রিয় নেই। সার্চ ফিচার ব্যবহার করতে Node সার্ভারসহ (server.ts) হোস্ট করুন।'
+          );
+        } else if (res.status === 504 || res.status === 502) {
+          setErrorMsg('সার্ভার থেকে উত্তর আসতে বেশি সময় লাগছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+        } else {
+          setErrorMsg(data?.error || 'ওয়েবসাইটটি যাচাই করা সম্ভব হয়নি।');
+        }
         return;
       }
 
@@ -503,19 +519,60 @@ export function WebsiteRecentPostsSearch({
     setPostStatusMap({});
 
     try {
-      const res = await fetch('/api/check-recent-posts-batch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          urls: PRESET_BD_NEWSPAPERS.map((p) => p.url),
-        }),
-      });
+      const chunkSize = 5;
+      const chunks: PresetNewspaper[][] = [];
+      for (let i = 0; i < PRESET_BD_NEWSPAPERS.length; i += chunkSize) {
+        chunks.push(PRESET_BD_NEWSPAPERS.slice(i, i + chunkSize));
+      }
 
-      const data = (await res.json()) as BatchCheckResponse;
-      if (!res.ok) {
-        setSearchView(null);
-        setErrorMsg(data?.error || 'সবগুলো ওয়েবসাইট একত্রে সার্চ করা সম্ভব হয়নি।');
-        return;
+      const allItems: Array<{
+        paper: PresetNewspaper;
+        ok: boolean;
+        result?: RecentPostsResponse;
+        error?: string;
+      }> = [];
+      let checkedAtIso = new Date().toISOString();
+
+      const chunkResponses = await Promise.all(
+        chunks.map(async (chunk) => {
+          const res = await fetch('/api/check-recent-posts-batch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: AbortSignal.timeout(22000),
+            body: JSON.stringify({
+              urls: chunk.map((p) => p.url),
+            }),
+          });
+          const rawText = await res.text();
+          let data: BatchCheckResponse | null = null;
+          try {
+            data = JSON.parse(rawText) as BatchCheckResponse;
+          } catch {
+            data = null;
+          }
+          if (!res.ok || !data || !Array.isArray(data.results)) {
+            if (res.status === 404 || rawText.trim().startsWith('<!')) {
+              throw new Error(
+                'এই হোস্টিংয়ে ব্যাকএন্ড সার্ভার API (/api/*) সক্রিয় নেই। সার্চ ফিচার ব্যবহার করতে Node সার্ভারসহ (server.ts) হোস্ট করুন।'
+              );
+            }
+            throw new Error(data?.error || 'সবগুলো ওয়েবসাইট একত্রে সার্চ করা সম্ভব হয়নি।');
+          }
+          return { chunk, data };
+        })
+      );
+
+      for (const { chunk, data } of chunkResponses) {
+        if (data.checkedAtIso) checkedAtIso = data.checkedAtIso;
+        data.results.forEach((item, index) => {
+          const paper = chunk[index];
+          allItems.push({
+            paper,
+            ok: item.ok,
+            result: item.result,
+            error: item.error,
+          });
+        });
       }
 
       const combinedPosts: DiscoveredPostItem[] = [];
@@ -523,10 +580,9 @@ export function WebsiteRecentPostsSearch({
       const siteSummaries: UnifiedSearchView['siteSummaries'] = [];
       const sourcesSet = new Set<string>();
 
-      data.results.forEach((item, index) => {
-        const paper = PRESET_BD_NEWSPAPERS[index];
-        const paperName = paper?.name || item.result?.website || item.requestedUrl;
-        const paperDomain = paper?.domain || item.result?.website || '';
+      allItems.forEach((item) => {
+        const paperName = item.paper?.name || item.result?.website || '';
+        const paperDomain = item.paper?.domain || item.result?.website || '';
 
         if (!item.ok || !item.result) {
           siteSummaries.push({
@@ -564,16 +620,20 @@ export function WebsiteRecentPostsSearch({
       setSearchView({
         mode: 'all',
         label: '২০টি জাতীয় সংবাদপত্র (একত্রে সার্চ ফলাফল)',
-        checkedAtIso: data.checkedAtIso,
+        checkedAtIso,
         totalCountLast60Min: combinedPosts.length,
         postsLast60Min: combinedPosts,
         latestPostsSample: [],
         checkedSources: Array.from(sourcesSet),
         siteSummaries,
       });
-    } catch {
+    } catch (err) {
       setSearchView(null);
-      setErrorMsg('সার্ভারের সাথে সংযোগ করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+      setErrorMsg(
+        err instanceof Error && err.message && !/failed to fetch|load failed|network/i.test(err.message)
+          ? err.message
+          : 'সার্ভারের সাথে সংযোগ করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।'
+      );
     } finally {
       setLoadingAll(false);
     }

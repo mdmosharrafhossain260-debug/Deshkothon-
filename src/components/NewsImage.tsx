@@ -14,16 +14,32 @@ export function NewsImage({
   className = 'w-full h-full object-cover',
 }: NewsImageProps) {
   const [hasError, setHasError] = useState(false);
-
-  useEffect(() => {
-    setHasError(false);
-  }, [src]);
+  const [isLoaded, setIsLoaded] = useState(false);
 
   const isLogoOrEmpty =
     !src ||
     !src.trim() ||
     src.toLowerCase().includes('/logo.svg') ||
     src.toLowerCase().includes('/logo-dark.svg');
+
+  useEffect(() => {
+    setHasError(false);
+    setIsLoaded(isLogoOrEmpty || src === '/default-article.png');
+
+    if (isLogoOrEmpty || src === '/default-article.png') return;
+
+    // If a remote image stalls past 6 seconds, switch permanently to the website default image
+    const timer = window.setTimeout(() => {
+      setIsLoaded((loaded) => {
+        if (!loaded) {
+          setHasError(true);
+        }
+        return loaded;
+      });
+    }, 6000);
+
+    return () => window.clearTimeout(timer);
+  }, [src, isLogoOrEmpty]);
 
   const safeAlt = (alt || 'দেশকথন সংবাদচিত্র').trim();
   const safeTitle = (title || safeAlt).trim();
@@ -36,7 +52,6 @@ export function NewsImage({
         title={safeTitle}
         decoding="async"
         className={className}
-        loading="lazy"
       />
     );
   }
@@ -47,10 +62,13 @@ export function NewsImage({
       alt={safeAlt}
       title={safeTitle}
       referrerPolicy="no-referrer"
+      onLoad={() => setIsLoaded(true)}
       onError={() => setHasError(true)}
       loading="lazy"
       decoding="async"
-      className={className}
+      className={`${className} bg-[url('/default-article.png')] bg-cover bg-center ${
+        isLoaded ? '' : 'text-transparent'
+      }`}
     />
   );
 }

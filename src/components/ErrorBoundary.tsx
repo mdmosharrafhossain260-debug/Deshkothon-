@@ -29,8 +29,13 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div className="min-h-screen flex items-center justify-center bg-[#FDFBF7] dark:bg-[#0f1115] p-6">
           <div className="max-w-md w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xs p-6 text-center space-y-4 shadow-lg">
-            <div className="w-12 h-12 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-400 flex items-center justify-center mx-auto">
-              <AlertTriangle className="w-6 h-6" />
+            <img
+              src="/default-article.png"
+              alt="দেশকথন"
+              className="w-full h-36 object-cover rounded-xs border border-stone-200 dark:border-stone-800"
+            />
+            <div className="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-400 flex items-center justify-center mx-auto">
+              <AlertTriangle className="w-5 h-5" />
             </div>
             <h2 className="text-xl font-bold font-serif text-stone-900 dark:text-stone-100">
               কিছু একটা সমস্যা হয়েছে

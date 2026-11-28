@@ -25,7 +25,21 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body class="bg-[#FDFBF7] dark:bg-[#0f1115] text-[#1c1917] dark:text-[#f3f4f6] font-sans antialiased min-h-screen selection:bg-rose-100 selection:text-rose-900 transition-colors duration-200">
-    <div id="root"></div>
+    <div id="root">
+      <div class="min-h-screen flex flex-col items-center justify-center p-6 text-center bg-[#FDFBF7] dark:bg-[#0f1115]">
+        <img
+          src="/default-article.png"
+          alt="দেশকথন"
+          class="w-72 max-w-full h-44 object-cover rounded border border-stone-200 shadow-sm mb-4"
+        />
+        <img
+          src="/footer-logo.png"
+          alt="দেশকথন - DeshKothon"
+          class="h-10 w-auto object-contain mb-2"
+        />
+        <p class="text-xs text-stone-500">দেশকথন লোড হচ্ছে...</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
