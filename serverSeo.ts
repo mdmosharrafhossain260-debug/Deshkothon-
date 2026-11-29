@@ -1,10 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 export interface SeoArticleInput {
   id: string;
   title: string;
   slug: string;
+  categoryId?: string;
   categoryName?: string;
   publishedAt?: string;
   excerpt?: string;
@@ -28,6 +33,29 @@ export interface GoogleSubmissionRecord {
   indexingApiNotified: boolean;
   indexingApiStatus: number | null;
 }
+
+interface HydratedSeoCache {
+  ts: number;
+  articles: SeoArticleInput[];
+}
+
+let hydratedCache: HydratedSeoCache | null = null;
+const HYDRATED_TTL_MS = 30_000;
+
+const CATEGORY_RASTER_FALLBACKS: Record<string, string> = {
+  bangladesh: '/src/assets/images/hero_dhaka_metro_1795069583224.jpg',
+  politics: '/src/assets/images/politics_parliament_1795069582288.jpg',
+  international: '/src/assets/images/international_summit_1795069582862.jpg',
+  economy: '/src/assets/images/business_chattogram_port_1795069583082.jpg',
+  business: '/src/assets/images/business_chattogram_port_1795069583082.jpg',
+  sports: '/src/assets/images/sports_cricket_1795069582822.jpg',
+  entertainment: '/src/assets/images/entertainment_cinema_1795069582717.jpg',
+  tech: '/src/assets/images/tech_dhaka_lab_1795069582524.jpg',
+  lifestyle: '/src/assets/images/health_campus_feature_1795069582713.jpg',
+  education: '/src/assets/images/health_campus_feature_1795069582713.jpg',
+  opinion: '/src/assets/images/politics_parliament_1795069582288.jpg',
+  jobs: '/src/assets/images/business_chattogram_port_1795069583082.jpg',
+};
 
 function getSafeStoragePath(baseDir: string, filename: string): string {
   const resolvedBase = path.resolve(baseDir);
@@ -59,7 +87,7 @@ function safeHttpBase(raw: string): string {
   return 'https://deshkothon.vercel.app';
 }
 
-function resolveAbsoluteImageUrl(rawImg: string | undefined, base: string): string {
+export function resolveAbsoluteImageUrl(rawImg: string | undefined, base: string): string {
   const clean = (rawImg || '').trim();
   if (!clean) return `${base}/default-article.png`;
   if (/^https?:\/\//i.test(clean)) return clean;
@@ -67,16 +95,44 @@ function resolveAbsoluteImageUrl(rawImg: string | undefined, base: string): stri
   return `${base}${rel}`;
 }
 
-export function readGoogleSubmissions(baseDir: string): GoogleSubmissionRecord[] {
-  const filePath = getSafeStoragePath(baseDir, 'google-submissions.json');
+export function resolveAbsoluteRasterShareImageUrl(
+  rawImg: string | undefined,
+  categoryId: string | undefined,
+  base: string
+): string {
+  const clean = (rawImg || '').trim();
+  const isSvgOrEmpty =
+    !clean ||
+    clean === '/default-article.png' ||
+    clean === '/logo.png' ||
+    clean === '/footer-logo.png' ||
+    /\.svg(\?.*)?$/i.test(clean);
+
+  if (isSvgOrEmpty) {
+    const fallback = (categoryId && CATEGORY_RASTER_FALLBACKS[categoryId]) || '/default-article.png';
+    return `${base}${fallback}`;
+  }
+  return resolveAbsoluteImageUrl(clean, base);
+}
+
+function readJsonArraySafe<T>(filePath: string): T[] {
   if (!fs.existsSync(filePath)) return [];
   try {
     const raw = fs.readFileSync(filePath, 'utf-8');
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as GoogleSubmissionRecord[]) : [];
+    return Array.isArray(parsed) ? (parsed as T[]) : [];
   } catch {
     return [];
   }
+}
+
+export function readGoogleSubmissions(baseDir: string): GoogleSubmissionRecord[] {
+  const runtimePath = getSafeStoragePath(baseDir, 'google-submissions.json');
+  const runtimeList = readJsonArraySafe<GoogleSubmissionRecord>(runtimePath);
+  if (runtimeList.length > 0) return runtimeList;
+
+  const repoPath = path.resolve(__dirname, 'generated-media', 'google-submissions.json');
+  return readJsonArraySafe<GoogleSubmissionRecord>(repoPath);
 }
 
 function writeGoogleSubmissions(baseDir: string, records: GoogleSubmissionRecord[]): void {
@@ -88,34 +144,209 @@ function writeGoogleSubmissions(baseDir: string, records: GoogleSubmissionRecord
 }
 
 export function readRecentSeoArticles(baseDir: string): SeoArticleInput[] {
-  const filePath = getSafeStoragePath(baseDir, 'recent-articles-seo.json');
-  if (!fs.existsSync(filePath)) return [];
+  const runtimePath = getSafeStoragePath(baseDir, 'recent-articles-seo.json');
+  const runtimeItems = readJsonArraySafe<SeoArticleInput>(runtimePath);
+  const repoSeoPath = path.resolve(__dirname, 'generated-media', 'recent-articles-seo.json');
+  const repoItems = repoSeoPath !== runtimePath ? readJsonArraySafe<SeoArticleInput>(repoSeoPath) : [];
+
+  const byId = new Map<string, SeoArticleInput>();
+  [...runtimeItems, ...repoItems].forEach((a) => {
+    if (a?.id && a?.title && !byId.has(a.id)) {
+      byId.set(a.id, a);
+    }
+  });
+  return Array.from(byId.values());
+}
+
+export function upsertRecentSeoArticles(baseDir: string, incoming: SeoArticleInput[]): void {
+  if (incoming.length === 0) return;
+  hydratedCache = null;
   try {
-    const raw = fs.readFileSync(filePath, 'utf-8');
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as SeoArticleInput[]) : [];
+    fs.mkdirSync(baseDir, { recursive: true });
+    const existing = readRecentSeoArticles(baseDir);
+    const byId = new Map<string, SeoArticleInput>();
+    [...incoming, ...existing].forEach((a) => {
+      if (a.id && a.title && !byId.has(a.id)) {
+        byId.set(a.id, a);
+      }
+    });
+    const merged = Array.from(byId.values())
+      .sort((a, b) => Date.parse(b.publishedAt || '') - Date.parse(a.publishedAt || ''))
+      .slice(0, 250);
+    const filePath = getSafeStoragePath(baseDir, 'recent-articles-seo.json');
+    const tmpPath = `${filePath}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(merged, null, 2), 'utf-8');
+    fs.renameSync(tmpPath, filePath);
+  } catch {
+    // ignore ephemeral write issues
+  }
+}
+
+function readSeedArticles(): SeoArticleInput[] {
+  const candidates = [
+    path.resolve(__dirname, 'src', 'data', 'database.json'),
+    path.resolve(process.cwd(), 'src', 'data', 'database.json'),
+  ];
+  for (const candidate of candidates) {
+    if (!fs.existsSync(candidate)) continue;
+    try {
+      const raw = fs.readFileSync(candidate, 'utf-8');
+      const parsed = JSON.parse(raw) as { articles?: Array<Record<string, unknown>> };
+      if (Array.isArray(parsed.articles)) {
+        return parsed.articles
+          .filter((a) => a && a.status !== 'draft' && typeof a.id === 'string' && typeof a.title === 'string')
+          .map((a) => ({
+            id: String(a.id),
+            title: String(a.title),
+            slug: typeof a.slug === 'string' && a.slug.trim() ? a.slug : String(a.id),
+            categoryId: typeof a.categoryId === 'string' ? a.categoryId : undefined,
+            categoryName: typeof a.categoryName === 'string' ? a.categoryName : 'সংবাদ',
+            publishedAt: typeof a.publishedAt === 'string' ? a.publishedAt : undefined,
+            excerpt: typeof a.excerpt === 'string' ? a.excerpt : '',
+            featuredImage: typeof a.featuredImage === 'string' ? a.featuredImage : undefined,
+            imageCaption: typeof a.imageCaption === 'string' ? a.imageCaption : undefined,
+            imageAlt: typeof a.imageAlt === 'string' ? a.imageAlt : undefined,
+            seoTitle: typeof a.seoTitle === 'string' ? a.seoTitle : undefined,
+            seoDescription: typeof a.seoDescription === 'string' ? a.seoDescription : undefined,
+            tags: Array.isArray(a.tags) ? a.tags.map(String) : undefined,
+            authorName: typeof a.authorName === 'string' ? a.authorName : undefined,
+          }));
+      }
+    } catch {
+      // try next path
+    }
+  }
+  return [];
+}
+
+function readFirebaseConfigSafe(): { projectId?: string; firestoreDatabaseId?: string } {
+  const candidates = [
+    path.resolve(__dirname, 'firebase-applet-config.json'),
+    path.resolve(process.cwd(), 'firebase-applet-config.json'),
+  ];
+  for (const p of candidates) {
+    if (!fs.existsSync(p)) continue;
+    try {
+      return JSON.parse(fs.readFileSync(p, 'utf-8')) as {
+        projectId?: string;
+        firestoreDatabaseId?: string;
+      };
+    } catch {
+      // ignore
+    }
+  }
+  return {};
+}
+
+interface FirestoreFieldValue {
+  stringValue?: string;
+  arrayValue?: { values?: Array<{ stringValue?: string }> };
+}
+
+async function fetchPublishedArticlesFromFirestore(): Promise<SeoArticleInput[]> {
+  const cfg = readFirebaseConfigSafe();
+  const projectId = cfg.projectId?.trim();
+  const databaseId = cfg.firestoreDatabaseId?.trim() || '(default)';
+  if (!projectId) return [];
+
+  const endpoint = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    projectId
+  )}/databases/${encodeURIComponent(databaseId)}/documents:runQuery`;
+
+  try {
+    const resp = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(5500),
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: 'articles' }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: 'status' },
+              op: 'EQUAL',
+              value: { stringValue: 'published' },
+            },
+          },
+          limit: 150,
+        },
+      }),
+    });
+    if (!resp.ok) return [];
+    const rows = (await resp.json()) as Array<{
+      document?: { name?: string; fields?: Record<string, FirestoreFieldValue> };
+    }>;
+    if (!Array.isArray(rows)) return [];
+
+    const out: SeoArticleInput[] = [];
+    for (const row of rows) {
+      const f = row.document?.fields;
+      if (!f) continue;
+      const docIdFromName = row.document?.name?.split('/').pop() || '';
+      const id = (f.id?.stringValue || docIdFromName).trim();
+      const title = (f.title?.stringValue || '').trim();
+      if (!id || !title) continue;
+      const tags =
+        f.tags?.arrayValue?.values?.map((v) => (v.stringValue || '').trim()).filter(Boolean) || [];
+      out.push({
+        id,
+        title,
+        slug: (f.slug?.stringValue || id).trim(),
+        categoryId: f.categoryId?.stringValue?.trim(),
+        categoryName: f.categoryName?.stringValue?.trim() || 'সংবাদ',
+        publishedAt: f.publishedAt?.stringValue?.trim(),
+        excerpt: f.excerpt?.stringValue?.trim() || '',
+        featuredImage: f.featuredImage?.stringValue?.trim(),
+        imageCaption: f.imageCaption?.stringValue?.trim(),
+        imageAlt: f.imageAlt?.stringValue?.trim(),
+        seoTitle: f.seoTitle?.stringValue?.trim(),
+        seoDescription: f.seoDescription?.stringValue?.trim(),
+        tags,
+        authorName: f.authorName?.stringValue?.trim(),
+      });
+    }
+    return out;
   } catch {
     return [];
   }
 }
 
-export function upsertRecentSeoArticles(baseDir: string, incoming: SeoArticleInput[]): void {
-  if (incoming.length === 0) return;
-  fs.mkdirSync(baseDir, { recursive: true });
-  const existing = readRecentSeoArticles(baseDir);
+export async function getHydratedSeoArticles(baseDir: string): Promise<SeoArticleInput[]> {
+  if (hydratedCache && Date.now() - hydratedCache.ts < HYDRATED_TTL_MS) {
+    return hydratedCache.articles;
+  }
+
+  const [firestoreItems] = await Promise.all([fetchPublishedArticlesFromFirestore()]);
+  const localSeoItems = readRecentSeoArticles(baseDir);
+  const seedItems = readSeedArticles();
+
   const byId = new Map<string, SeoArticleInput>();
-  [...incoming, ...existing].forEach((a) => {
-    if (a.id && a.title && !byId.has(a.id)) {
-      byId.set(a.id, a);
+  // Priority: live Firestore > recent SEO cache > bundled seed
+  for (const item of [...firestoreItems, ...localSeoItems, ...seedItems]) {
+    if (!item?.id || !item?.title) continue;
+    if (!byId.has(item.id)) {
+      byId.set(item.id, item);
     }
-  });
-  const merged = Array.from(byId.values())
-    .sort((a, b) => Date.parse(b.publishedAt || '') - Date.parse(a.publishedAt || ''))
-    .slice(0, 250);
-  const filePath = getSafeStoragePath(baseDir, 'recent-articles-seo.json');
-  const tmpPath = `${filePath}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(merged, null, 2), 'utf-8');
-  fs.renameSync(tmpPath, filePath);
+  }
+
+  const merged = Array.from(byId.values()).sort(
+    (a, b) => (Date.parse(b.publishedAt || '') || 0) - (Date.parse(a.publishedAt || '') || 0)
+  );
+  hydratedCache = { ts: Date.now(), articles: merged };
+  return merged;
+}
+
+export async function findPublishedArticleForShare(
+  baseDir: string,
+  slugOrId: string
+): Promise<SeoArticleInput | null> {
+  const clean = decodeURIComponent(slugOrId || '').trim();
+  if (!clean) return null;
+  const all = await getHydratedSeoArticles(baseDir);
+  const exact = all.find((a) => a.slug === clean || a.id === clean);
+  if (exact) return exact;
+  const lower = clean.toLowerCase();
+  return all.find((a) => a.slug.toLowerCase() === lower || a.id.toLowerCase() === lower) || null;
 }
 
 function buildImageTagXml(item: SeoArticleInput, base: string): string {
@@ -129,9 +360,13 @@ function buildImageTagXml(item: SeoArticleInput, base: string): string {
     </image:image>`;
 }
 
-export function buildSitemapXml(baseDir: string, appBaseUrl: string, newsOnly: boolean): string {
+export async function buildSitemapXml(
+  baseDir: string,
+  appBaseUrl: string,
+  newsOnly: boolean
+): Promise<string> {
   const base = safeHttpBase(appBaseUrl);
-  const items = readRecentSeoArticles(baseDir);
+  const items = await getHydratedSeoArticles(baseDir);
   const nowIso = new Date().toISOString();
 
   if (newsOnly) {
@@ -143,9 +378,10 @@ export function buildSitemapXml(baseDir: string, appBaseUrl: string, newsOnly: b
           item.publishedAt && Number.isFinite(Date.parse(item.publishedAt))
             ? new Date(item.publishedAt).toISOString()
             : nowIso;
-        const keywords = Array.isArray(item.tags) && item.tags.length > 0
-          ? `<news:keywords>${escapeXml(item.tags.slice(0, 8).join(', '))}</news:keywords>`
-          : '';
+        const keywords =
+          Array.isArray(item.tags) && item.tags.length > 0
+            ? `<news:keywords>${escapeXml(item.tags.slice(0, 8).join(', '))}</news:keywords>`
+            : '';
         return `  <url>
     <loc>${escapeXml(loc)}</loc>
     <news:news>
@@ -205,9 +441,9 @@ ${articleUrls}
 </urlset>`;
 }
 
-export function buildImageSitemapXml(baseDir: string, appBaseUrl: string): string {
+export async function buildImageSitemapXml(baseDir: string, appBaseUrl: string): Promise<string> {
   const base = safeHttpBase(appBaseUrl);
-  const items = readRecentSeoArticles(baseDir);
+  const items = await getHydratedSeoArticles(baseDir);
 
   const imageEntries = items
     .slice(0, 250)
@@ -227,9 +463,9 @@ ${imageEntries}
 </urlset>`;
 }
 
-export function buildRssFeedXml(baseDir: string, appBaseUrl: string): string {
+export async function buildRssFeedXml(baseDir: string, appBaseUrl: string): Promise<string> {
   const base = safeHttpBase(appBaseUrl);
-  const items = readRecentSeoArticles(baseDir);
+  const items = await getHydratedSeoArticles(baseDir);
 
   const itemXml = items
     .slice(0, 60)
@@ -364,7 +600,11 @@ export async function submitArticlesToGoogleServices(
     ...newLogs,
     ...existingLogs.filter((old) => !submittedIds.has(old.articleId)),
   ];
-  writeGoogleSubmissions(baseDir, mergedLogs);
+  try {
+    writeGoogleSubmissions(baseDir, mergedLogs);
+  } catch {
+    // ignore read-only fs errors
+  }
 
   return {
     submitted: newLogs,

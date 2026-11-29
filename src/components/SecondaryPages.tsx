@@ -170,7 +170,7 @@ export function LatestPage({
 }) {
   const { ui } = useLanguage();
   const [page, setPage] = useState(1);
-  const perPage = 16;
+  const perPage = 100;
 
   const sorted = [...articles].sort(
     (a, b) =>
@@ -257,7 +257,7 @@ export function LatestPage({
                 <span className="text-[11px] text-rose-700 dark:text-rose-400 font-semibold block">
                   {art.categoryName} · {formatRelativeBnTime(art.publishedAt)}
                 </span>
-                <h4 className="text-sm font-bold font-serif text-stone-900 dark:text-stone-100 group-hover:text-rose-800 dark:group-hover:text-rose-400 leading-snug line-clamp-2">
+                <h4 className="text-sm font-bold font-serif text-stone-900 dark:text-stone-100 group-hover:text-rose-800 dark:group-hover:text-rose-400 leading-snug">
                   {art.title}
                 </h4>
                 <p className="text-xs text-stone-500 line-clamp-2">{art.excerpt}</p>
@@ -329,11 +329,13 @@ export function SearchPage({
   initialQuery = '',
   articles,
   categories,
+  adSlots = [],
   onNavigate,
 }: {
   initialQuery?: string;
   articles: Article[];
   categories: Category[];
+  adSlots?: AdSlot[];
   onNavigate: (route: PageRoute, param?: string) => void;
 }) {
   const { lang, ui, t } = useLanguage();
@@ -365,7 +367,8 @@ export function SearchPage({
   });
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-8 space-y-6">
+      <AdBanner slotId="AD-02" adSlots={adSlots} />
       <div className="border-b border-stone-200 dark:border-stone-800 pb-4">
         <h1 className="text-2xl sm:text-3xl font-bold font-serif text-stone-900 dark:text-stone-100 mb-4">
           {ui('সংবাদ অনুসন্ধান', 'Search News')}
@@ -478,7 +481,13 @@ export function SearchPage({
   );
 }
 
-export function PhotoGalleryPage({ articles }: { articles: Article[] }) {
+export function PhotoGalleryPage({
+  articles,
+  adSlots = [],
+}: {
+  articles: Article[];
+  adSlots?: AdSlot[];
+}) {
   const { ui } = useLanguage();
   const [selectedPhoto, setSelectedPhoto] = useState<{
     url: string;
@@ -490,7 +499,8 @@ export function PhotoGalleryPage({ articles }: { articles: Article[] }) {
   const photoItems = articles.filter((a) => a.featuredImage).slice(0, 24);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-8 space-y-6">
+      <AdBanner slotId="AD-02" adSlots={adSlots} />
       <div className="border-b border-stone-200 dark:border-stone-800 pb-4">
         <span className="text-xs font-bold text-rose-800 dark:text-rose-400 block mb-1">
           {ui('ফটোগ্রাফিক জার্নালিজম', 'Photojournalism')}
@@ -535,7 +545,7 @@ export function PhotoGalleryPage({ articles }: { articles: Article[] }) {
               <span className="text-[11px] font-bold text-rose-800 dark:text-rose-400">
                 {art.categoryName}
               </span>
-              <h3 className="text-sm font-bold font-serif text-stone-900 dark:text-stone-100 group-hover:text-rose-800 transition-colors line-clamp-2">
+              <h3 className="text-sm font-bold font-serif text-stone-900 dark:text-stone-100 group-hover:text-rose-800 transition-colors">
                 {art.title}
               </h3>
             </div>
@@ -578,9 +588,11 @@ export function PhotoGalleryPage({ articles }: { articles: Article[] }) {
 
 export function VideoPage({
   articles,
+  adSlots = [],
   onNavigate,
 }: {
   articles: Article[];
+  adSlots?: AdSlot[];
   onNavigate: (route: PageRoute, param?: string) => void;
 }) {
   const { ui } = useLanguage();
@@ -588,7 +600,8 @@ export function VideoPage({
   const [featured, setFeatured] = useState<Article | undefined>(videoItems[0]);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-8 space-y-8">
+      <AdBanner slotId="AD-02" adSlots={adSlots} />
       <div className="border-b border-stone-200 dark:border-stone-800 pb-4">
         <span className="text-xs font-bold text-rose-800 dark:text-rose-400 block mb-1">
           {ui('মাল্টিমিডিয়া ডেস্ক', 'Multimedia Desk')}
@@ -661,7 +674,7 @@ export function VideoPage({
                 <span className="text-[11px] font-bold text-rose-800 dark:text-rose-400">
                   {art.categoryName}
                 </span>
-                <h4 className="text-xs sm:text-sm font-bold font-serif text-stone-900 dark:text-stone-100 line-clamp-2 mt-1">
+                <h4 className="text-xs sm:text-sm font-bold font-serif text-stone-900 dark:text-stone-100 mt-1">
                   {art.title}
                 </h4>
               </div>
@@ -675,14 +688,17 @@ export function VideoPage({
 
 export function BreakingPage({
   items,
+  adSlots = [],
   onNavigate,
 }: {
   items: BreakingNewsItem[];
+  adSlots?: AdSlot[];
   onNavigate: (route: PageRoute, param?: string) => void;
 }) {
   const { ui } = useLanguage();
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-2 pb-8 space-y-6">
+      <AdBanner slotId="AD-02" adSlots={adSlots} />
       <div className="border-b border-stone-200 dark:border-stone-800 pb-3 flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-3xl font-bold font-serif text-stone-900 dark:text-stone-100">
           {ui('সকল ব্রেকিং নিউজ', 'All Breaking News')}

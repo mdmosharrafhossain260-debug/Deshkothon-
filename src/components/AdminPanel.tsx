@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  BarChart3,
   Calendar,
   Check,
   CheckCircle2,
@@ -17,6 +16,7 @@ import {
   Image as ImageIcon,
   LayoutDashboard,
   LayoutGrid,
+  Loader2,
   LogIn,
   LogOut,
   Megaphone,
@@ -34,6 +34,7 @@ import {
   SlidersHorizontal,
   Smartphone,
   Sparkles,
+  Square,
   Tablet,
   Trash2,
   TrendingUp,
@@ -41,11 +42,9 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { useAutoPublisher } from '../contexts/AutoPublisherContext';
 import { useFirebase } from '../contexts/FirebaseContext';
-import {
-  getArticleViewBonus,
-  INITIAL_HOMEPAGE_SECTIONS,
-} from '../data/newsStore';
+import { INITIAL_HOMEPAGE_SECTIONS } from '../data/newsStore';
 import type { AdNetworkId, AdSlot, Article, Category, CommentItem, PageRoute, UserAccount } from '../types/news';
 import { AD_NETWORKS, getAdNetworkOption } from '../utils/adNetworks';
 import {
@@ -75,7 +74,6 @@ type AdminTab =
   | 'homepage-builder'
   | 'comments'
   | 'reporters'
-  | 'analytics'
   | 'seo'
   | 'epaper-mgmt'
   | 'settings'
@@ -91,7 +89,7 @@ const PRESET_SLOTS: Array<{
 }> = [
   {
     id: 'AD-VIDEO-ENTRY',
-    name: 'ওয়েবসাইট প্রবেশ ভিডিও অ্যাড (Entry Video Ad Overlay)',
+    name: 'ওয়েবসাইট প্রবেশ ভিডিও অ্যাড (৩০০×২৫০ অনুপাত · হাফ স্ক্রিন)',
     position: 'entry_video_overlay',
     adType: 'video',
     defaultText: 'দেশকথন ডিজিটাল ভিডিও স্পনসরশিপ — আপনার ব্র্যান্ডের ভিডিও বিজ্ঞাপন দেখান সরাসরি প্রথম পাতায়',
@@ -99,7 +97,7 @@ const PRESET_SLOTS: Array<{
   },
   {
     id: 'AD-NOTIFY',
-    name: 'নোটিফিকেশন অ্যাড ১ (Floating Notification Ad 1)',
+    name: 'নোটিফিকেশন অ্যাড ১ (৩২০×৫০ অনুপাত)',
     position: 'notification_popup',
     adType: 'notification',
     defaultText: 'দেশকথন-এ বিজ্ঞাপন ও স্পনসরশিপের মাধ্যমে আপনার ব্র্যান্ড পৌঁছে দিন লক্ষ পাঠকের কাছে!',
@@ -107,13 +105,14 @@ const PRESET_SLOTS: Array<{
   },
   {
     id: 'AD-NOTIFY-2',
-    name: 'নোটিফিকেশন অ্যাড ২ (Floating Notification Ad 2)',
+    name: 'নোটিফিকেশন অ্যাড ২ (৩২০×৫০ অনুপাত)',
     position: 'notification_popup_2',
     adType: 'notification',
     defaultText: 'সর্বশেষ ব্রেকিং আপডেট ও বিশেষ কর্পোরেট বিজ্ঞাপনের জন্য দেশকথনের সাথে যুক্ত থাকুন!',
     defaultImage: '',
   },
-  { id: 'AD-01', name: 'হেডার টপ লিডারবোর্ড (Header Top)', position: 'header_top' },
+  { id: 'AD-01', name: 'হেডার: লোগোর পাশের ব্যানার (Next to Logo)', position: 'header_top' },
+  { id: 'AD-02', name: 'ব্রেকিং নিউজের নিচের ব্যানার (Below Breaking News)', position: 'nav_bottom' },
   { id: 'AD-SINGLE-TOP', name: 'একক সংবাদ: ব্রেকিং নিউজের নিচে', position: 'single_below_breaking' },
   { id: 'AD-SINGLE-TITLE', name: 'একক সংবাদ: শিরোনামের নিচে', position: 'single_below_title' },
   { id: 'AD-10', name: 'একক সংবাদ: ইন-আর্টিকেল (প্রতি অনুচ্ছেদ/কলাম পর)', position: 'in_article' },
@@ -127,7 +126,6 @@ const PRESET_SLOTS: Array<{
   { id: 'AD-LATEST-TOP', name: 'সর্বশেষ পাতা: ব্রেকিং নিউজের নিচে', position: 'latest_below_breaking' },
   { id: 'AD-LATEST-ROW', name: 'সর্বশেষ পাতা: প্রতি ২ সারি পর', position: 'latest_every_2_rows' },
   { id: 'AD-FOOTER-MID', name: 'ফুটার: লোগো বিবরণ ও বটম মেনুর মাঝে', position: 'footer_between' },
-  { id: 'AD-02', name: 'হোমপেজ হিরো বটম লিডারবোর্ড', position: 'home_hero_bottom' },
   { id: 'AD-08', name: 'হোমপেজ ফুটার টপ ব্যানার', position: 'home_bottom' },
   { id: 'AD-STICKY', name: 'বটম স্টিকি ফ্লোটিং ব্যানার', position: 'sticky_bottom' },
 ];
@@ -155,6 +153,14 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
     monetizationConfig,
     saveMonetizationConfig,
   } = useFirebase();
+
+  const {
+    batchPosting,
+    batchProgress,
+    batchSummary,
+    clearBatchSummary,
+    stopBatchPublish,
+  } = useAutoPublisher();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -280,11 +286,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
 
   useEffect(() => {
     if (!isAdmin) return;
-    if (
-      activeTab === 'reporters' ||
-      activeTab === 'dashboard' ||
-      activeTab === 'analytics'
-    ) {
+    if (activeTab === 'reporters' || activeTab === 'dashboard') {
       void fetchAllUsers().then(setUsersList).catch(() => {});
     }
     if (activeTab === 'comments' || activeTab === 'dashboard') {
@@ -365,7 +367,6 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
       { id: 'homepage-builder', label: 'হোমপেজ লেআউট', icon: LayoutGrid },
       { id: 'comments', label: 'পাঠকের মন্তব্য', icon: MessageSquare },
       { id: 'reporters', label: 'প্রতিবেদক ও ব্যবহারকারী', icon: Users },
-      { id: 'analytics', label: 'অ্যানালিটিক্স (পাঠক ও বিজ্ঞাপন)', icon: BarChart3 },
       { id: 'seo', label: 'গুগল সার্চ কনসোল ও এসইও', icon: Globe, badge: 'গুগল নিউজ' },
       { id: 'epaper-mgmt', label: 'ই-পেপার ব্যবস্থাপনা', icon: Newspaper, highlight: true },
       { id: 'settings', label: 'সাইট সেটিংস', icon: Settings },
@@ -414,28 +415,6 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
     const adImpressions = analyticsEvents.filter((e) => e.eventType === 'ad_impression');
     const adClicks = analyticsEvents.filter((e) => e.eventType === 'ad_click');
 
-    // Article view baselines grouped by publishedAt
-    let artViewsToday = 0;
-    let artViewsWeek = 0;
-    let artViewsMonth = 0;
-    let artViewsYear = 0;
-    let artViewsLastYear = 0;
-    let artViewsAll = 0;
-
-    articles.forEach((art) => {
-      const base = (art.viewCount || 0) + getArticleViewBonus(art.id);
-      artViewsAll += base;
-      const pubDate = art.publishedAt ? new Date(art.publishedAt) : null;
-      if (pubDate && !Number.isNaN(pubDate.getTime())) {
-        const k = getDateKeys(pubDate);
-        if (k.dayKey === todayKey) artViewsToday += base;
-        if (last7Days.has(k.dayKey)) artViewsWeek += base;
-        if (k.monthKey === currentMonthKey) artViewsMonth += base;
-        if (k.year === currentYear) artViewsYear += base;
-        if (k.year === lastYear) artViewsLastYear += base;
-      }
-    });
-
     const evtViewsToday = pageViews.filter((e) => e.dayKey === todayKey).length;
     const evtViewsWeek = pageViews.filter((e) => last7Days.has(e.dayKey)).length;
     const evtViewsMonth = pageViews.filter((e) => e.monthKey === currentMonthKey).length;
@@ -443,12 +422,12 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
     const evtViewsLastYear = pageViews.filter((e) => e.year === lastYear).length;
 
     const views = {
-      today: evtViewsToday + artViewsToday,
-      week: evtViewsWeek + artViewsWeek,
-      month: evtViewsMonth + artViewsMonth,
-      year: evtViewsYear + artViewsYear,
-      lastYear: evtViewsLastYear + artViewsLastYear + (monetizationConfig.lastYearViews || 0),
-      all: artViewsAll + pageViews.length + (monetizationConfig.lastYearViews || 0),
+      today: evtViewsToday,
+      week: evtViewsWeek,
+      month: evtViewsMonth,
+      year: evtViewsYear,
+      lastYear: evtViewsLastYear + (monetizationConfig.lastYearViews || 0),
+      all: pageViews.length + (monetizationConfig.lastYearViews || 0),
     };
 
     const impressions = {
@@ -566,7 +545,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
       const liveToday = artEvents.filter((e) => e.dayKey === todayKey).length;
       const liveWeek = artEvents.filter((e) => last7Days.has(e.dayKey)).length;
       const liveMonth = artEvents.filter((e) => e.monthKey === currentMonthKey).length;
-      const totalReach = (art.viewCount || 0) + getArticleViewBonus(art.id) + artEvents.length;
+      const totalReach = Math.max(artEvents.length, art.viewCount || 0);
       const srcFreq = new Map<string, number>();
       artEvents.forEach((e) => srcFreq.set(e.source || 'direct', (srcFreq.get(e.source || 'direct') || 0) + 1));
       let topSource = 'direct';
@@ -1229,6 +1208,53 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
             <div className="p-2 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-300 text-xs font-semibold rounded flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>{statusMsg}</span>
+            </div>
+          )}
+
+          {(batchPosting || batchSummary) && activeTab !== 'news-add' && (
+            <div className="p-2.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-950 dark:text-amber-200 text-xs font-semibold rounded flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                {batchPosting ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-rose-700 shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                )}
+                <span className="truncate">
+                  {batchPosting
+                    ? batchProgress
+                      ? `স্বয়ংক্রিয় পোস্ট ব্যাকগ্রাউন্ডে চলছে (${toBn(batchProgress.current)}/${toBn(batchProgress.total)}): ${batchProgress.currentTitle || ''}`
+                      : 'স্বয়ংক্রিয় পোস্ট ব্যাকগ্রাউন্ডে চলছে...'
+                    : batchSummary}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('news-add')}
+                  className="px-2 py-1 rounded bg-stone-900 text-white text-[11px] font-bold cursor-pointer"
+                >
+                  বিস্তারিত দেখুন
+                </button>
+                {batchPosting ? (
+                  <button
+                    type="button"
+                    onClick={stopBatchPublish}
+                    className="px-2 py-1 rounded bg-rose-800 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Square className="w-2.5 h-2.5 fill-current" />
+                    <span>থামান</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={clearBatchSummary}
+                    className="p-1 text-stone-500 hover:text-stone-900 cursor-pointer"
+                    aria-label="বন্ধ করুন"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -2119,7 +2145,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
 
           {/* 3. Article Editor (Create / Edit) */}
           {activeTab === 'news-add' && (
-            <div className="max-w-4xl space-y-6">
+            <div className="w-full space-y-6">
               <div className="flex items-center justify-between border-b border-stone-200 dark:border-stone-800 pb-4">
                 <div>
                   <h1 className="text-2xl font-bold font-serif text-stone-900 dark:text-stone-100">
@@ -2139,35 +2165,6 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
               </div>
 
               <WebsiteRecentPostsSearch
-                existingArticles={articles}
-                categories={categories}
-                onAutoPublish={async (prepared) => {
-                  const saved = await saveAdminArticle({
-                    title: prepared.title,
-                    subTitle: prepared.subTitle || undefined,
-                    slug: prepared.slug,
-                    seoTitle: prepared.seoTitle,
-                    seoDescription: prepared.seoDescription,
-                    excerpt: prepared.excerpt,
-                    content: prepared.content,
-                    categoryId: prepared.categoryId,
-                    categoryName: prepared.categoryName,
-                    tags: prepared.tags,
-                    featuredImage: prepared.featuredImage,
-                    imageCaption: prepared.imageCaption,
-                    imageAlt: prepared.imageAlt,
-                    imagePhotographer: prepared.imagePhotographer || 'দেশকথন গ্রাফিক্স ডেস্ক',
-                    authorName: 'দেশকথন ডেস্ক',
-                    readingTimeMinutes: prepared.readingTimeMinutes,
-                    isBreaking: true,
-                    publishedAt: new Date().toISOString(),
-                    status: 'published',
-                  });
-                  await notifySubscribersApi(saved);
-                  showNotice(
-                    `"${prepared.title}" পূর্ণাঙ্গ সংবাদ ও ছবির SEO সহ প্রকাশিত এবং স্বয়ংক্রিয়ভাবে Google Search Console ও Google News-এ সাবমিট হয়েছে।`
-                  );
-                }}
                 onUseAsDraft={(post) => {
                   setArtTitle(post.title);
                   if (post.excerpt) setArtExcerpt(post.excerpt);
@@ -2769,108 +2766,11 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
             </div>
           )}
 
-          {/* 13. Analytics */}
-          {activeTab === 'analytics' && (
-            <div className="space-y-5">
-              <div className="border-b border-stone-200 dark:border-stone-800 pb-4 flex flex-wrap items-center justify-between gap-2">
-                <h1 className="text-2xl font-bold font-serif text-stone-900 dark:text-stone-100">
-                  পাঠক ও বিজ্ঞাপন অ্যানালিটিক্স
-                </h1>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('dashboard')}
-                  className="px-3 py-1.5 bg-rose-900 hover:bg-rose-800 text-white text-xs font-semibold rounded cursor-pointer"
-                >
-                  ড্যাশবোর্ডে পূর্ণ রিপোর্ট দেখুন
-                </button>
-              </div>
-
-              <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 p-5 rounded-xs overflow-x-auto">
-                <h3 className="font-bold font-serif text-base mb-3">সময়কাল অনুযায়ী পূর্ণাঙ্গ সারসংক্ষেপ</h3>
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-stone-200 dark:border-stone-800 text-stone-500">
-                      <th className="py-2 pr-4">সময়কাল</th>
-                      <th className="py-2 pr-4">মোট ভিউ</th>
-                      <th className="py-2 pr-4">অ্যাড ইম্প্রেশন</th>
-                      <th className="py-2 pr-4">অ্যাড ক্লিক</th>
-                      <th className="py-2">আয় (৳)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-stone-100 dark:divide-stone-800 tabular-nums">
-                    {(
-                      [
-                        ['মোট', analyticsSummary.views.all, analyticsSummary.impressions.all, analyticsSummary.clicks.all, analyticsSummary.income.all],
-                        ['আজ', analyticsSummary.views.today, analyticsSummary.impressions.today, analyticsSummary.clicks.today, analyticsSummary.income.today],
-                        ['এই সপ্তাহ', analyticsSummary.views.week, analyticsSummary.impressions.week, analyticsSummary.clicks.week, analyticsSummary.income.week],
-                        ['এই মাস', analyticsSummary.views.month, analyticsSummary.impressions.month, analyticsSummary.clicks.month, analyticsSummary.income.month],
-                        ['এই বছর', analyticsSummary.views.year, analyticsSummary.impressions.year, analyticsSummary.clicks.year, analyticsSummary.income.year],
-                        ['গত বছর', analyticsSummary.views.lastYear, analyticsSummary.impressions.lastYear, analyticsSummary.clicks.lastYear, analyticsSummary.income.lastYear],
-                      ] as [string, number, number, number, number][]
-                    ).map(([lbl, v, imp, clk, inc]) => (
-                      <tr key={lbl}>
-                        <td className="py-2.5 pr-4 font-semibold">
-                          <span className="inline-block px-2.5 py-1 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-950 dark:text-amber-200 font-extrabold text-sm sm:text-base">
-                            {lbl}
-                          </span>
-                        </td>
-                        <td className="py-2.5 pr-4">{toBn(v)}</td>
-                        <td className="py-2.5 pr-4">{toBn(imp)}</td>
-                        <td className="py-2.5 pr-4 text-teal-700 dark:text-teal-400 font-semibold">{toBn(clk)}</td>
-                        <td className="py-2.5 font-bold text-emerald-700 dark:text-emerald-400">৳ {toBn(inc)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 p-5 rounded-xs space-y-3 text-xs">
-                  <h3 className="font-bold font-serif text-base">বিভাগভিত্তিক সংবাদ ও রিচ</h3>
-                  {categories.slice(0, 8).map((cat) => {
-                    const catArts = articles.filter((a) => a.categoryId === cat.id);
-                    const catViews = catArts.reduce((s, a) => s + (a.viewCount || 0), 0);
-                    const pct = Math.min(100, Math.round((catArts.length / Math.max(1, articles.length)) * 400));
-                    return (
-                      <div key={cat.id} className="space-y-1">
-                        <div className="flex justify-between">
-                          <span>{cat.name}</span>
-                          <span className="font-bold tabular-nums">
-                            {toBn(catArts.length)}টি · {toBn(catViews)} ভিউ
-                          </span>
-                        </div>
-                        <div className="w-full h-2 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
-                          <div className="h-full bg-rose-800" style={{ width: `${pct}%` }} />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 p-5 rounded-xs space-y-3 text-xs">
-                  <h3 className="font-bold font-serif text-base">সক্রিয় বিজ্ঞাপন স্লট সারাংশ</h3>
-                  <p className="text-stone-500">
-                    মোট স্লট: {toBn(mergedAds.length)}টি · সক্রিয়: {toBn(mergedAds.filter((s) => s.isEnabled).length)}টি
-                  </p>
-                  <div className="space-y-2">
-                    {analyticsSummary.slotStats.slice(0, 8).map(({ slot, impressions, clicks, ctr }) => (
-                      <div key={slot.id} className="flex items-center justify-between py-1 border-b border-stone-100 dark:border-stone-800">
-                        <span className="font-medium truncate pr-2">{slot.name}</span>
-                        <span className="text-[11px] font-bold tabular-nums shrink-0">
-                          {toBn(impressions)} ইম্প্রেশন · {toBn(clicks)} ক্লিক ({toBn(ctr)}%)
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
           {/* 14. Automatic SEO, Sitemap, Image SEO & Google Search Console / News */}
           {activeTab === 'seo' && (() => {
             const latestEntry = recentAutoSeoPosts[0] || null;
             return (
-              <div className="space-y-5 max-w-4xl">
+              <div className="space-y-5 w-full">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-200 dark:border-stone-800 pb-4">
                   <div>
                     <h1 className="text-2xl font-bold font-serif text-stone-900 dark:text-stone-100">
@@ -3074,7 +2974,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
                             key={`${log.articleId}-${log.submittedAt}`}
                             className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-stone-50 dark:bg-stone-950/50 border border-stone-200 dark:border-stone-800 text-[11px]"
                           >
-                            <span className="font-medium truncate max-w-md">{log.title}</span>
+                            <span className="font-medium truncate flex-1 min-w-0">{log.title}</span>
                             <span className="text-stone-500 shrink-0 tabular-nums">
                               WebSub: {log.websubNotified ? `✓ (${log.websubStatus ?? 204})` : 'পেন্ডিং'} · Indexing API:{' '}
                               {log.indexingApiNotified ? `✓ (${log.indexingApiStatus ?? 200})` : 'সাইটম্যাপ'} ·{' '}
@@ -3092,7 +2992,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
 
           {/* 15. E-Paper Management */}
           {activeTab === 'epaper-mgmt' && (
-            <div className="space-y-5 max-w-2xl">
+            <div className="space-y-5 w-full">
               <div className="border-b border-stone-200 dark:border-stone-800 pb-4">
                 <h1 className="text-2xl font-bold font-serif text-stone-900 dark:text-stone-100">
                   ই-পেপার ব্যবস্থাপনা
@@ -3118,7 +3018,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
           {activeTab === 'settings' && (
             <form
               onSubmit={handleSaveSettings}
-              className="max-w-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 p-6 rounded-xs space-y-4 text-xs"
+              className="w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 p-6 rounded-xs space-y-4 text-xs"
             >
               <h2 className="text-lg font-bold font-serif border-b border-stone-200 dark:border-stone-800 pb-2">
                 পোর্টাল সেটিংস (Firebase-এ স্থায়ীভাবে সংরক্ষিত)
@@ -3358,6 +3258,13 @@ function AdSlotEditorCard({
   }, [slot.adNetwork, slot.desktopCode, slot.mobileCode, slot.adText, slot.imageUrl, slot.targetUrl]);
 
   const isVideoSlot = slot.id === 'AD-VIDEO-ENTRY' || slot.adType === 'video';
+  const isSidebarSlot =
+    slot.id === 'AD-11' ||
+    slot.id === 'AD-21' ||
+    slot.id === 'AD-22' ||
+    slot.id === 'AD-23' ||
+    slot.position.includes('sidebar');
+  const sizeBadge = isVideoSlot || isSidebarSlot ? '300×250' : '728×90';
   const isNotifySlot =
     slot.id === 'AD-NOTIFY' || slot.id === 'AD-NOTIFY-2' || slot.adType === 'notification';
   const networkMeta = getAdNetworkOption(adNetwork);
@@ -3388,6 +3295,9 @@ function AdSlotEditorCard({
             </span>
             <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-semibold">
               {networkMeta.shortLabel}
+            </span>
+            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 font-bold">
+              {sizeBadge}
             </span>
             {isVideoSlot && (
               <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-bold">

@@ -22,13 +22,22 @@ interface FooterProps {
   adSlots: AdSlot[];
   onNavigate: (route: PageRoute, param?: string) => void;
   onOpenAuth: () => void;
+  isSubscribed?: boolean;
+  onSubscribed?: () => void;
 }
 
-export function Footer({ settings, adSlots, onNavigate, onOpenAuth }: FooterProps) {
+export function Footer({
+  settings,
+  adSlots,
+  onNavigate,
+  onOpenAuth,
+  isSubscribed = false,
+  onSubscribed,
+}: FooterProps) {
   const { user, subscribeNewsletter } = useFirebase();
   const { ui, t } = useLanguage();
   const [email, setEmail] = useState('');
-  const [subscribed, setSubscribed] = useState(false);
+  const [subscribed, setSubscribed] = useState(isSubscribed);
 
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,6 +63,7 @@ export function Footer({ settings, adSlots, onNavigate, onOpenAuth }: FooterProp
       // ignore
     }
     setSubscribed(true);
+    onSubscribed?.();
     setEmail('');
   };
 
@@ -186,7 +196,7 @@ export function Footer({ settings, adSlots, onNavigate, onOpenAuth }: FooterProp
                 'Subscribe to receive daily top morning headlines and special reports directly in your inbox.'
               )}
             </p>
-            {subscribed ? (
+            {subscribed || isSubscribed ? (
               <div className="flex items-center gap-2 text-xs text-emerald-400 bg-emerald-950/40 border border-emerald-900 p-2.5 rounded">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>

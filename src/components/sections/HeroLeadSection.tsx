@@ -34,7 +34,7 @@ export function HeroLeadSection({ allArticles, onNavigate }: SectionRenderProps)
             />
           </div>
           <div className="space-y-2">
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold font-serif text-stone-950 dark:text-stone-50 group-hover:text-rose-800 dark:group-hover:text-rose-400 leading-tight tracking-tight text-balance">
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold font-serif text-stone-950 dark:text-stone-50 group-hover:text-rose-800 dark:group-hover:text-rose-400 leading-tight tracking-tight">
               {leadArticle.title}
             </h1>
             <p className="text-sm sm:text-base text-stone-600 dark:text-stone-300 leading-relaxed line-clamp-3">
@@ -61,7 +61,7 @@ export function HeroLeadSection({ allArticles, onNavigate }: SectionRenderProps)
             className="py-3.5 first:pt-0 last:pb-0 group cursor-pointer flex gap-4 items-start"
           >
             <div className="flex-1 min-w-0 space-y-1">
-              <h3 className="text-base sm:text-lg font-bold font-serif text-stone-950 dark:text-stone-50 group-hover:text-rose-800 dark:group-hover:text-rose-400 leading-snug line-clamp-2">
+              <h3 className="text-base sm:text-lg font-bold font-serif text-stone-950 dark:text-stone-50 group-hover:text-rose-800 dark:group-hover:text-rose-400 leading-snug">
                 {art.title}
               </h3>
               <p className="text-xs text-stone-500 dark:text-stone-400 line-clamp-2 leading-relaxed">

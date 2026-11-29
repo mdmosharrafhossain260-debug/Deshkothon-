@@ -51,7 +51,7 @@ export function CategoryGridSection({
                 className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
               />
             </div>
-            <h4 className="text-sm sm:text-base font-bold font-serif line-clamp-2 leading-snug group-hover:text-rose-800 dark:group-hover:text-rose-400">
+            <h4 className="text-sm sm:text-base font-bold font-serif leading-snug group-hover:text-rose-800 dark:group-hover:text-rose-400">
               {art.title}
             </h4>
             <p className="text-xs text-stone-500 dark:text-stone-400 line-clamp-2 leading-relaxed">

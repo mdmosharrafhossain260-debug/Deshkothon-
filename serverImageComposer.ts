@@ -298,6 +298,17 @@ async function tryFetchUnusedWikimediaPhoto(
 
       for (let attempt = 0; attempt < Math.min(pool.length, 3); attempt += 1) {
         const chosen = pool[(startOffset + attempt) % pool.length];
+        const licenseLabel = chosen.license.replace(/<[^>]+>/g, '').slice(0, 28);
+
+        if (process.env.VERCEL === '1' && chosen.thumburl.length <= 490) {
+          recordUsedPageId(outputDir, chosen.pageid);
+          return {
+            filename: `${seoPrefix}-${chosen.pageid}.jpg`,
+            publicPath: chosen.thumburl,
+            photographer: `মুক্ত সংবাদচিত্র (${licenseLabel})`,
+          };
+        }
+
         const downloaded = await fetchBinarySafe(chosen.thumburl);
         if (!downloaded) continue;
 
@@ -312,7 +323,7 @@ async function tryFetchUnusedWikimediaPhoto(
         return {
           filename,
           publicPath: `/generated-media/${filename}`,
-          photographer: `মুক্ত সংবাদচিত্র (${chosen.license.replace(/<[^>]+>/g, '').slice(0, 28)})`,
+          photographer: `মুক্ত সংবাদচিত্র (${licenseLabel})`,
         };
       }
     } catch {

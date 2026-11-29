@@ -94,7 +94,7 @@ export function LeadCard({ article, onClick }: { article: Article; onClick: () =
               {formatRelativeBnTime(article.publishedAt)}
             </span>
           </div>
-          <h2 className="text-xl sm:text-2xl md:text-3xl font-bold font-serif text-stone-900 dark:text-stone-100 group-hover:text-rose-800 dark:group-hover:text-rose-400 transition-colors leading-tight mb-2 text-balance">
+          <h2 className="text-xl sm:text-2xl md:text-3xl font-bold font-serif text-stone-900 dark:text-stone-100 group-hover:text-rose-800 dark:group-hover:text-rose-400 transition-colors leading-tight mb-2">
             {article.title}
           </h2>
           <p className="text-sm sm:text-base text-stone-600 dark:text-stone-400 line-clamp-3 leading-relaxed mb-4">
@@ -153,7 +153,7 @@ export function GridCard({
             <span aria-hidden="true">·</span>
             <span>{formatRelativeBnTime(article.publishedAt)}</span>
           </div>
-          <h3 className="text-base sm:text-lg font-bold font-serif text-stone-900 dark:text-stone-100 group-hover:text-rose-800 dark:group-hover:text-rose-400 transition-colors leading-snug mb-2 line-clamp-2">
+          <h3 className="text-base sm:text-lg font-bold font-serif text-stone-900 dark:text-stone-100 group-hover:text-rose-800 dark:group-hover:text-rose-400 transition-colors leading-snug mb-2">
             {article.title}
           </h3>
           {showExcerpt && (
@@ -205,7 +205,7 @@ export function HorizontalCard({
             <span aria-hidden="true">·</span>
             <span>{formatRelativeBnTime(article.publishedAt)}</span>
           </div>
-          <h3 className="text-sm sm:text-base font-bold font-serif text-stone-900 dark:text-stone-100 group-hover:text-rose-800 dark:group-hover:text-rose-400 transition-colors leading-snug line-clamp-2 mb-1">
+          <h3 className="text-sm sm:text-base font-bold font-serif text-stone-900 dark:text-stone-100 group-hover:text-rose-800 dark:group-hover:text-rose-400 transition-colors leading-snug mb-1">
             {article.title}
           </h3>
           {showExcerpt && (
@@ -245,7 +245,7 @@ export function PhotoFeatureCard({ article, onClick }: { article: Article; onCli
             {ui('ফটো স্টোরি', 'Photo Story')} · {article.categoryName}
           </span>
         </div>
-        <h3 className="text-sm font-bold font-serif text-white leading-snug line-clamp-2 group-hover:text-amber-200 transition-colors">
+        <h3 className="text-sm font-bold font-serif text-white leading-snug group-hover:text-amber-200 transition-colors">
           {article.title}
         </h3>
       </div>
@@ -274,7 +274,7 @@ export function VideoFeatureCard({ article, onClick }: { article: Article; onCli
           <span className="text-[11px] text-rose-300 font-semibold block mb-1">
             {ui('ভিডিও প্রতিবেদন', 'Video Report')} · {article.categoryName}
           </span>
-          <h3 className="text-sm font-bold font-serif text-white leading-snug line-clamp-2 group-hover:text-rose-200 transition-colors">
+          <h3 className="text-sm font-bold font-serif text-white leading-snug group-hover:text-rose-200 transition-colors">
             {article.title}
           </h3>
         </div>

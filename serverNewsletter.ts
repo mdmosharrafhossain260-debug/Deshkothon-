@@ -153,30 +153,6 @@ export function subscribeEmail(
   };
 }
 
-export function unsubscribeSubscriber(
-  baseDir: string,
-  opts: { email?: unknown; token?: unknown }
-): boolean {
-  const email = normalizeSubscriberEmail(opts.email);
-  const token = typeof opts.token === 'string' ? opts.token.trim() : '';
-  if (!email && !token) return false;
-
-  const list = readSubscribers(baseDir);
-  let changed = false;
-  for (const sub of list) {
-    if ((email && sub.email === email) || (token && sub.unsubscribeToken === token)) {
-      if (sub.active) {
-        sub.active = false;
-        changed = true;
-      }
-    }
-  }
-  if (changed) {
-    writeSubscribers(baseDir, list);
-  }
-  return changed;
-}
-
 export function isSmtpConfigured(): boolean {
   return Boolean(
     process.env.SMTP_HOST?.trim() &&
@@ -302,7 +278,6 @@ export async function notifySubscribersOfArticle(
   let failedCount = 0;
 
   for (const sub of activeSubs) {
-    const unsubUrl = `${cleanBase}/?unsubscribe=${encodeURIComponent(sub.unsubscribeToken)}`;
     const htmlBody = `
 <!DOCTYPE html>
 <html lang="bn">
@@ -332,7 +307,7 @@ export async function notifySubscribersOfArticle(
           </tr>
           <tr>
             <td style="padding:16px 24px;background:#fafaf9;border-top:1px solid #e7e5e4;font-size:12px;color:#78716c;">
-              আপনি দেশকথনের লাইভ সংবাদ ইমেইল অ্যালার্টে সাবস্ক্রাইব করেছেন। বন্ধ করতে <a href="${escapeHtml(unsubUrl)}" style="color:#881337;">এখানে ক্লিক করুন</a>।
+              আপনি দেশকথনের লাইভ সংবাদ ইমেইল অ্যালার্টে সাবস্ক্রাইব করেছেন।
             </td>
           </tr>
         </table>
@@ -342,7 +317,7 @@ export async function notifySubscribersOfArticle(
 </body>
 </html>`;
 
-    const textBody = `দেশকথন — ${safeCategory}\n\n${safeTitle}\n\n${safeExcerpt}\n\nবিস্তারিত পড়ুন: ${articleUrl}\n\nসাবস্ক্রিপশন বাতিল করতে ভিজিট করুন: ${unsubUrl}`;
+    const textBody = `দেশকথন — ${safeCategory}\n\n${safeTitle}\n\n${safeExcerpt}\n\nবিস্তারিত পড়ুন: ${articleUrl}`;
 
     try {
       await transporter.sendMail({

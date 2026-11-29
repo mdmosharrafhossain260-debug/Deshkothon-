@@ -58,7 +58,7 @@ export function ClosingBroadsheetSection({
                   {toBn(i + 1)}
                 </span>
                 <div className="flex-1 min-w-0">
-                  <h4 className="text-sm font-bold font-serif text-stone-900 dark:text-stone-100 group-hover:text-rose-800 dark:group-hover:text-rose-400 leading-snug line-clamp-2">
+                  <h4 className="text-sm font-bold font-serif text-stone-900 dark:text-stone-100 group-hover:text-rose-800 dark:group-hover:text-rose-400 leading-snug">
                     {art.title}
                   </h4>
                   <div className="text-[11px] text-stone-400 mt-1 flex items-center gap-2 tabular-nums">
@@ -93,7 +93,7 @@ export function ClosingBroadsheetSection({
                   <span className="text-[11px] text-rose-700 dark:text-rose-400 font-semibold block">
                     {art.categoryName}
                   </span>
-                  <h4 className="text-sm font-bold font-serif text-stone-900 dark:text-stone-100 group-hover:text-rose-800 dark:group-hover:text-rose-400 leading-snug line-clamp-2">
+                  <h4 className="text-sm font-bold font-serif text-stone-900 dark:text-stone-100 group-hover:text-rose-800 dark:group-hover:text-rose-400 leading-snug">
                     {art.title}
                   </h4>
                   <span className="text-[11px] text-stone-400 block">
@@ -127,7 +127,7 @@ export function ClosingBroadsheetSection({
                 onClick={() => onNavigate('article', art.slug)}
                 className="py-3 first:pt-0 last:pb-0 group cursor-pointer space-y-1"
               >
-                <h4 className="text-sm font-bold font-serif text-stone-900 dark:text-stone-100 group-hover:text-rose-800 dark:group-hover:text-rose-400 leading-snug line-clamp-2">
+                <h4 className="text-sm font-bold font-serif text-stone-900 dark:text-stone-100 group-hover:text-rose-800 dark:group-hover:text-rose-400 leading-snug">
                   {art.title}
                 </h4>
                 <p className="text-xs text-stone-500 dark:text-stone-400 line-clamp-2 leading-relaxed">

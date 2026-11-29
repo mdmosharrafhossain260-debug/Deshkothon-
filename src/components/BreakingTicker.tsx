@@ -17,6 +17,8 @@ export function BreakingTicker({ items, articles, onNavigate }: BreakingTickerPr
   if (activeItems.length === 0) return null;
 
   const loopedItems = [...activeItems, ...activeItems];
+  const totalChars = activeItems.reduce((sum, item) => sum + (item.title?.length || 0), 0);
+  const durationSec = Math.max(425, Math.min(1100, Math.round(totalChars * 2.25)));
 
   const handleItemClick = (item: BreakingNewsItem) => {
     if (item.articleSlug) {
@@ -53,9 +55,10 @@ export function BreakingTicker({ items, articles, onNavigate }: BreakingTickerPr
           onMouseLeave={() => setPaused(false)}
         >
           <div
-            className="inline-flex items-center gap-8 whitespace-nowrap"
+            className="inline-flex items-center gap-3 whitespace-nowrap"
             style={{
-              animation: paused ? 'none' : 'tickerForward 75s linear infinite',
+              animation: `tickerForward ${durationSec}s linear infinite`,
+              animationPlayState: paused ? 'paused' : 'running',
               willChange: 'transform',
             }}
           >
@@ -64,7 +67,7 @@ export function BreakingTicker({ items, articles, onNavigate }: BreakingTickerPr
                 key={`${item.id}-${idx}`}
                 type="button"
                 onClick={() => handleItemClick(item)}
-                className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium hover:text-amber-300 transition-colors text-white cursor-pointer group focus:outline-none"
+                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium hover:text-amber-300 transition-colors text-white cursor-pointer group focus:outline-none"
                 title={ui('বিস্তারিত খবর পড়তে ক্লিক করুন', 'Click to read full report')}
               >
                 <span className="text-amber-400 font-bold" aria-hidden="true">

@@ -25,6 +25,11 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+          const srcGeneratedMedia = path.resolve(__dirname, 'generated-media');
+          const distGeneratedMedia = path.resolve(distDir, 'generated-media');
+          if (fs.existsSync(distDir) && fs.existsSync(srcGeneratedMedia)) {
+            fs.cpSync(srcGeneratedMedia, distGeneratedMedia, {recursive: true, force: true});
+          }
         },
       },
     ],

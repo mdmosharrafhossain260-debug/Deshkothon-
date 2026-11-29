@@ -41,7 +41,7 @@ export function TrendingSection({
               {toBn(i + 1)}
             </span>
             <div className="space-y-1 min-w-0">
-              <h4 className="text-sm font-bold font-serif line-clamp-2 leading-snug hover:text-rose-800 dark:hover:text-rose-400">
+              <h4 className="text-sm font-bold font-serif leading-snug hover:text-rose-800 dark:hover:text-rose-400">
                 {art.title}
               </h4>
               <span className="text-[11px] text-stone-400 block">

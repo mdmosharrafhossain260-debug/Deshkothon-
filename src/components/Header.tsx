@@ -17,6 +17,7 @@ import {
 import { useFirebase } from '../contexts/FirebaseContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import type { AdSlot, Category, PageRoute, SiteSettings } from '../types/news';
+import { AD_BUNDLED_IMAGES, cleanAdHeadline, resolveAdImageUrl } from '../utils/adAssets';
 import { sanitizeAdHref } from '../utils/adNetworks';
 import { formatBnDate, getBanglaCalendarDate, getIslamicDate, toBn } from '../utils/bengali';
 import { AdNetworkEmbed } from './AdNetworkEmbed';
@@ -46,7 +47,7 @@ export function Header({
   isSubscribed,
   onToggleSubscribe,
 }: HeaderProps) {
-  const { user, userAccount, isAdmin } = useFirebase();
+  const { user, userAccount, isAdmin, trackAnalyticsEvent } = useFirebase();
   const { lang, ui, t } = useLanguage();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -56,10 +57,13 @@ export function Header({
   const [expandedMobileCatId, setExpandedMobileCatId] = useState<string | null>(null);
   const [mobileDateOpen, setMobileDateOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
+  const [headerAdImgFailed, setHeaderAdImgFailed] = useState(false);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
   const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const logoClickRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
   const navScrollRef = useRef<HTMLDivElement | null>(null);
 
   const todayGregorian = formatBnDate(new Date());
@@ -68,23 +72,17 @@ export function Header({
   const headerAd = adSlots.find((s) => s.id === 'AD-01' || s.position === 'header_top');
   const logoSrc = settings.logoUrl || '/footer-logo.png';
 
-  const handleLogoTap = (closeMobileDrawer = false) => {
-    const now = Date.now();
-    if (now - logoClickRef.current.lastAt > 3000) {
-      logoClickRef.current = { count: 1, lastAt: now };
-    } else {
-      logoClickRef.current = { count: logoClickRef.current.count + 1, lastAt: now };
-    }
+  useEffect(() => {
+    const onResize = () => {
+      setIsDesktopViewport(window.innerWidth >= 768);
+    };
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
+  const handleLogoTap = (closeMobileDrawer = false) => {
     if (closeMobileDrawer) {
       setMobileOpen(false);
-    }
-
-    // Only verified admin email unlocks the Admin Panel after 3 clicks on the logo
-    if (isAdmin && logoClickRef.current.count >= 3) {
-      logoClickRef.current = { count: 0, lastAt: 0 };
-      onNavigate('admin');
-      return;
     }
 
     onNavigate('home');
@@ -303,184 +301,213 @@ export function Header({
           </div>
         </div>
 
-        {/* Desktop Masthead + Header Leaderboard Ad */}
-        <div className="hidden md:grid grid-cols-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5 items-center gap-4">
-          <div className="col-span-4 flex items-center">
-            <button
-              type="button"
-              onClick={() => handleLogoTap(false)}
-              className="group flex items-center text-left focus:outline-none cursor-pointer w-full"
-              title={`${settings.siteName || ui('দেশকথন', 'DeshKothon')} ${ui('হোমপেজে যান', 'Home')}`}
-              aria-label={ui('হোমপেজ', 'Home')}
-            >
-              <img
-                src={logoSrc}
-                alt={settings.siteName || ui('দেশকথন', 'DeshKothon')}
-                className="h-16 lg:h-[78px] w-auto max-w-full object-contain object-left transition-transform duration-200 group-hover:scale-[1.02] dark:drop-shadow-[0_0_1px_rgba(255,255,255,0.45)]"
-                onError={(e) => {
-                  e.currentTarget.src = '/footer-logo.png';
-                }}
-              />
-            </button>
-          </div>
+        {/* Desktop Masthead + Header Leaderboard Ad (728x90) */}
+        {(() => {
+          const isHeaderAdEnabled = headerAd ? headerAd.isEnabled !== false : true;
+          const hasNetworkCode = Boolean(
+            headerAd?.adNetwork &&
+              headerAd.adNetwork !== 'custom' &&
+              (headerAd.desktopCode?.trim() || headerAd.mobileCode?.trim())
+          );
+          const customImgSrc = !headerAdImgFailed
+            ? resolveAdImageUrl(headerAd?.imageUrl, AD_BUNDLED_IMAGES.metro)
+            : AD_BUNDLED_IMAGES.metro;
+          const customLabel = cleanAdHeadline(
+            headerAd?.adText ? t(headerAd.adText) : '',
+            ui(
+              'দেশকথন ডিজিটাল ও প্রিন্ট সংস্করণে বিজ্ঞাপন দিন',
+              'Advertise on DeshKothon Digital & Print Edition'
+            )
+          );
+          const href = sanitizeAdHref(headerAd?.targetUrl || '#contact');
+          const isExternal = href.startsWith('http');
 
-          <div className="col-span-8 flex items-center justify-end w-full">
-            {headerAd && headerAd.isEnabled !== false && (() => {
-              const hasNetworkCode = Boolean(
-                headerAd.adNetwork &&
-                  headerAd.adNetwork !== 'custom' &&
-                  (headerAd.desktopCode?.trim() || headerAd.mobileCode?.trim())
-              );
-              if (hasNetworkCode) {
-                return <AdNetworkEmbed slot={headerAd} compact />;
-              }
-              const href = sanitizeAdHref(headerAd.targetUrl);
-              const isExternal = href.startsWith('http');
-              const adInner = (
-                <div className="relative h-[82px] w-full">
-                  <img
-                    src={
-                      headerAd.imageUrl ||
-                      '/src/assets/images/business_chattogram_port_1795069583082.jpg'
-                    }
-                    alt={headerAd.adText || ui('বিজ্ঞাপন', 'Advertisement')}
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-r from-stone-950/80 via-stone-950/45 to-transparent flex items-center justify-between px-5">
-                    <div>
-                      <span className="text-[10px] font-semibold text-amber-300 block">
-                        {ui('বিজ্ঞাপন · দেশকথন', 'Advertisement · DeshKothon')}
-                      </span>
-                      <span className="text-sm font-serif font-bold text-white">
-                        {headerAd.adText ||
-                          ui(
-                            'দেশকথন ডিজিটাল ও প্রিন্ট সংস্করণে বিজ্ঞাপন দিন',
-                            'Advertise on DeshKothon Digital & Print Edition'
-                          )}
-                      </span>
-                    </div>
-                    <span className="px-3 py-1 bg-rose-800 text-white text-xs font-semibold rounded-xs">
-                      {ui('যোগাযোগ করুন', 'Contact Us')}
-                    </span>
-                  </div>
+          const renderHeaderAdBox = () => {
+            if (!isHeaderAdEnabled) return null;
+            if (hasNetworkCode && headerAd) {
+              return (
+                <div className="max-w-[728px] w-full aspect-[728/90] overflow-hidden rounded-xs">
+                  <AdNetworkEmbed slot={headerAd} compact />
                 </div>
               );
-              return isExternal ? (
-                <a
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group relative block w-full overflow-hidden rounded-xs border border-stone-200/90 dark:border-stone-800 shadow-2xs hover:opacity-95 transition-opacity text-left cursor-pointer"
-                >
-                  {adInner}
-                </a>
-              ) : (
+            }
+            const adInner = (
+              <div className="relative w-full h-full">
+                <img
+                  src={customImgSrc}
+                  alt={customLabel}
+                  onError={() => setHeaderAdImgFailed(true)}
+                  className="w-full h-full object-cover opacity-90 group-hover:scale-[1.02] group-hover:opacity-100 transition-all duration-300"
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-stone-950/85 via-stone-950/45 to-stone-950/20 flex items-center justify-between gap-3 px-3.5 sm:px-5">
+                  <span className="text-[11px] sm:text-sm font-serif font-bold text-white line-clamp-1 drop-shadow-xs">
+                    {customLabel}
+                  </span>
+                  <span className="px-2.5 sm:px-3 py-1 bg-rose-700 group-hover:bg-rose-600 text-white text-[10px] sm:text-xs font-bold rounded-xs shrink-0 transition-colors shadow-xs">
+                    {ui('বিস্তারিত', 'Details')}
+                  </span>
+                </div>
+              </div>
+            );
+            const recordHeaderClick = () => {
+              trackAnalyticsEvent({
+                eventType: 'ad_click',
+                path: typeof window !== 'undefined' ? window.location.pathname : '/',
+                slotId: headerAd?.id || 'AD-01',
+              });
+            };
+            return isExternal ? (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={recordHeaderClick}
+                className="group relative block max-w-[728px] w-full aspect-[728/90] overflow-hidden rounded-xs border border-stone-200/90 dark:border-stone-800 bg-stone-900 shadow-sm hover:shadow-md transition-all text-left cursor-pointer"
+              >
+                {adInner}
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  recordHeaderClick();
+                  onNavigate('contact');
+                }}
+                className="group relative block max-w-[728px] w-full aspect-[728/90] overflow-hidden rounded-xs border border-stone-200/90 dark:border-stone-800 bg-stone-900 shadow-sm hover:shadow-md transition-all text-left cursor-pointer"
+              >
+                {adInner}
+              </button>
+            );
+          };
+
+          return (
+            <>
+              {/* Desktop Masthead + Header Leaderboard Ad (728x90) */}
+              <div className="hidden md:flex max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 items-center justify-between gap-4 lg:gap-6">
+                <div className="shrink-0 flex items-center">
+                  <button
+                    type="button"
+                    onClick={() => handleLogoTap(false)}
+                    className="group flex items-center text-left focus:outline-none cursor-pointer"
+                    title={`${settings.siteName || ui('দেশকথন', 'DeshKothon')} ${ui('হোমপেজে যান', 'Home')}`}
+                    aria-label={ui('হোমপেজ', 'Home')}
+                  >
+                    <img
+                      src={logoSrc}
+                      alt={settings.siteName || ui('দেশকথন', 'DeshKothon')}
+                      className="h-14 lg:h-[74px] w-auto max-w-[240px] lg:max-w-[300px] object-contain object-left transition-transform duration-200 group-hover:scale-[1.02] dark:drop-shadow-[0_0_1px_rgba(255,255,255,0.45)]"
+                      onError={(e) => {
+                        e.currentTarget.src = '/footer-logo.png';
+                      }}
+                    />
+                  </button>
+                </div>
+
+                <div className="flex-1 min-w-0 flex items-center justify-end">
+                  {isDesktopViewport && renderHeaderAdBox()}
+                </div>
+              </div>
+
+              {/* Mobile Masthead: Larger menu icon, big centered logo, and right column */}
+              <div className="md:hidden flex items-center justify-between gap-1 pl-1.5 pr-1.5 py-1.5 bg-white dark:bg-[#12151b]">
                 <button
                   type="button"
-                  onClick={() => onNavigate('contact')}
-                  className="group relative block w-full overflow-hidden rounded-xs border border-stone-200/90 dark:border-stone-800 shadow-2xs hover:opacity-95 transition-opacity text-left cursor-pointer"
+                  onClick={() => setMobileOpen(!mobileOpen)}
+                  className="p-1.5 rounded-md text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors focus:outline-none shrink-0"
+                  aria-label={mobileOpen ? ui('মেনু বন্ধ করুন', 'Close menu') : ui('মোবাইল মেনু খুলুন', 'Open mobile menu')}
                 >
-                  {adInner}
+                  {mobileOpen ? <X className="w-7 h-7" /> : <Menu className="w-7 h-7" />}
                 </button>
-              );
-            })()}
-          </div>
-        </div>
 
-        {/* Mobile Masthead: Larger menu icon, big centered logo, and right column (Search/Theme/Profile above Translate) */}
-        <div className="md:hidden flex items-center justify-between gap-1 pl-1.5 pr-1.5 py-1.5 bg-white dark:bg-[#12151b]">
-          <button
-            type="button"
-            onClick={() => setMobileOpen(!mobileOpen)}
-            className="p-1.5 rounded-md text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors focus:outline-none shrink-0"
-            aria-label={mobileOpen ? ui('মেনু বন্ধ করুন', 'Close menu') : ui('মোবাইল মেনু খুলুন', 'Open mobile menu')}
-          >
-            {mobileOpen ? <X className="w-7 h-7" /> : <Menu className="w-7 h-7" />}
-          </button>
+                <button
+                  type="button"
+                  onClick={() => handleLogoTap(false)}
+                  className="flex-1 min-w-0 flex items-center justify-center focus:outline-none px-0.5 cursor-pointer"
+                  title={`${settings.siteName || ui('দেশকথন', 'DeshKothon')} ${ui('হোমপেজ', 'Home')}`}
+                  aria-label={ui('হোমপেজ', 'Home')}
+                >
+                  <img
+                    src={logoSrc}
+                    alt={settings.siteName || ui('দেশকথন', 'DeshKothon')}
+                    className="h-[68px] sm:h-[76px] w-full max-w-[260px] sm:max-w-[310px] object-contain dark:drop-shadow-[0_0_1px_rgba(255,255,255,0.45)]"
+                    onError={(e) => {
+                      e.currentTarget.src = '/footer-logo.png';
+                    }}
+                  />
+                </button>
 
-          <button
-            type="button"
-            onClick={() => handleLogoTap(false)}
-            className="flex-1 min-w-0 flex items-center justify-center focus:outline-none px-0.5 cursor-pointer"
-            title={`${settings.siteName || ui('দেশকথন', 'DeshKothon')} ${ui('হোমপেজ', 'Home')}`}
-            aria-label={ui('হোমপেজ', 'Home')}
-          >
-            <img
-              src={logoSrc}
-              alt={settings.siteName || ui('দেশকথন', 'DeshKothon')}
-              className="h-[68px] sm:h-[76px] w-full max-w-[260px] sm:max-w-[310px] object-contain dark:drop-shadow-[0_0_1px_rgba(255,255,255,0.45)]"
-              onError={(e) => {
-                e.currentTarget.src = '/footer-logo.png';
-              }}
-            />
-          </button>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <div className="flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setSearchOpen(!searchOpen)}
+                      className="p-1 rounded-md text-stone-700 dark:text-stone-300 hover:text-rose-800 dark:hover:text-rose-400 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                      title={ui('অনুসন্ধান', 'Search')}
+                      aria-label={ui('অনুসন্ধান', 'Search')}
+                    >
+                      <Search className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onToggleDarkMode}
+                      className="p-1 rounded-md text-stone-700 dark:text-stone-300 hover:text-amber-500 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                      title={darkMode ? ui('লাইট মোড', 'Light Mode') : ui('ডার্ক মোড', 'Dark Mode')}
+                      aria-label={ui('মুড পরিবর্তন', 'Toggle theme')}
+                    >
+                      {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onOpenAuth}
+                      className={`rounded-full transition-colors cursor-pointer flex items-center justify-center ${
+                        user
+                          ? 'p-0.5 hover:bg-stone-100 dark:hover:bg-stone-800'
+                          : 'p-1 rounded-md text-stone-700 dark:text-stone-300 hover:text-rose-800 dark:hover:text-rose-400 hover:bg-stone-100 dark:hover:bg-stone-800'
+                      }`}
+                      title={user ? `${displayName} (${ui('প্রোফাইল', 'Profile')})` : ui('লগইন', 'Login')}
+                      aria-label={user ? ui('প্রোফাইল', 'Profile') : ui('লগইন', 'Login')}
+                    >
+                      {user ? (
+                        user.photoURL ? (
+                          <img
+                            src={user.photoURL}
+                            alt={displayName}
+                            referrerPolicy="no-referrer"
+                            className="w-5 h-5 rounded-full object-cover ring-1 ring-rose-700/60"
+                          />
+                        ) : (
+                          <span className="w-5 h-5 rounded-full bg-rose-900 text-white flex items-center justify-center text-[10px] font-bold">
+                            <UserIcon className="w-3 h-3" />
+                          </span>
+                        )
+                      ) : (
+                        <LogIn className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
 
-          <div className="flex flex-col items-end gap-1 shrink-0">
-            <div className="flex items-center gap-0.5">
-              <button
-                type="button"
-                onClick={() => setSearchOpen(!searchOpen)}
-                className="p-1 rounded-md text-stone-700 dark:text-stone-300 hover:text-rose-800 dark:hover:text-rose-400 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                title={ui('অনুসন্ধান', 'Search')}
-                aria-label={ui('অনুসন্ধান', 'Search')}
-              >
-                <Search className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={onToggleDarkMode}
-                className="p-1 rounded-md text-stone-700 dark:text-stone-300 hover:text-amber-500 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                title={darkMode ? ui('লাইট মোড', 'Light Mode') : ui('ডার্ক মোড', 'Dark Mode')}
-                aria-label={ui('মুড পরিবর্তন', 'Toggle theme')}
-              >
-                {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
-              </button>
-              <button
-                type="button"
-                onClick={onOpenAuth}
-                className={`rounded-full transition-colors cursor-pointer flex items-center justify-center ${
-                  user
-                    ? 'p-0.5 hover:bg-stone-100 dark:hover:bg-stone-800'
-                    : 'p-1 rounded-md text-stone-700 dark:text-stone-300 hover:text-rose-800 dark:hover:text-rose-400 hover:bg-stone-100 dark:hover:bg-stone-800'
-                }`}
-                title={user ? `${displayName} (${ui('প্রোফাইল', 'Profile')})` : ui('লগইন', 'Login')}
-                aria-label={user ? ui('প্রোফাইল', 'Profile') : ui('লগইন', 'Login')}
-              >
-                {user ? (
-                  user.photoURL ? (
-                    <img
-                      src={user.photoURL}
-                      alt={displayName}
-                      referrerPolicy="no-referrer"
-                      className="w-5 h-5 rounded-full object-cover ring-1 ring-rose-700/60"
-                    />
-                  ) : (
-                    <span className="w-5 h-5 rounded-full bg-rose-900 text-white flex items-center justify-center text-[10px] font-bold">
-                      <UserIcon className="w-3 h-3" />
-                    </span>
-                  )
-                ) : (
-                  <LogIn className="w-4 h-4" />
-                )}
-              </button>
-            </div>
+                  {!isSubscribed && (
+                    <button
+                      type="button"
+                      onClick={onToggleSubscribe}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-bold whitespace-nowrap cursor-pointer shadow-2xs transition-colors border border-rose-800/35 dark:border-rose-500/40 bg-[#cc0000] text-white hover:bg-[#b30000]"
+                      aria-label="সাবস্ক্রাইব"
+                      title="দেশকথন সাবস্ক্রাইব করুন"
+                    >
+                      <span>সাবস্ক্রাইব</span>
+                    </button>
+                  )}
+                </div>
+              </div>
 
-            <button
-              type="button"
-              onClick={onToggleSubscribe}
-              aria-pressed={isSubscribed}
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-bold whitespace-nowrap cursor-pointer shadow-2xs transition-colors ${
-                isSubscribed
-                  ? 'bg-stone-200 dark:bg-stone-800 text-stone-900 dark:text-stone-100 border border-stone-300 dark:border-stone-700 hover:bg-stone-300 dark:hover:bg-stone-700'
-                  : 'border border-rose-800/35 dark:border-rose-500/40 bg-[#cc0000] text-white hover:bg-[#b30000]'
-              }`}
-              aria-label={isSubscribed ? 'সাবস্ক্রাইবড' : 'সাবস্ক্রাইব'}
-              title={isSubscribed ? 'সাবস্ক্রাইব করা আছে — বাতিল করতে ক্লিক করুন' : 'দেশকথন সাবস্ক্রাইব করুন'}
-            >
-              <span>{isSubscribed ? 'সাবস্ক্রাইবড' : 'সাবস্ক্রাইব'}</span>
-            </button>
-          </div>
-        </div>
+              {!isDesktopViewport && isHeaderAdEnabled && (
+                <div className="md:hidden px-2 pb-1.5 bg-white dark:bg-[#12151b] flex justify-center">
+                  {renderHeaderAdBox()}
+                </div>
+              )}
+            </>
+          );
+        })()}
 
         {/* Expandable Search Bar (when not scrolled) */}
         {searchOpen && !isScrolled && (
@@ -549,20 +576,17 @@ export function Header({
             </div>
 
             <div className="flex items-center gap-0.5 shrink-0">
-              <button
-                type="button"
-                onClick={onToggleSubscribe}
-                aria-pressed={isSubscribed}
-                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10.5px] font-bold whitespace-nowrap cursor-pointer mr-0.5 transition-colors ${
-                  isSubscribed
-                    ? 'bg-stone-200 dark:bg-stone-800 text-stone-900 dark:text-stone-100 border border-stone-300 dark:border-stone-700 hover:bg-stone-300 dark:hover:bg-stone-700'
-                    : 'bg-[#cc0000] hover:bg-[#b30000] text-white'
-                }`}
-                aria-label={isSubscribed ? 'সাবস্ক্রাইবড' : 'সাবস্ক্রাইব'}
-                title={isSubscribed ? 'সাবস্ক্রাইব করা আছে — বাতিল করতে ক্লিক করুন' : 'দেশকথন সাবস্ক্রাইব করুন'}
-              >
-                <span>{isSubscribed ? 'সাবস্ক্রাইবড' : 'সাবস্ক্রাইব'}</span>
-              </button>
+              {!isSubscribed && (
+                <button
+                  type="button"
+                  onClick={onToggleSubscribe}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10.5px] font-bold whitespace-nowrap cursor-pointer mr-0.5 transition-colors bg-[#cc0000] hover:bg-[#b30000] text-white"
+                  aria-label="সাবস্ক্রাইব"
+                  title="দেশকথন সাবস্ক্রাইব করুন"
+                >
+                  <span>সাবস্ক্রাইব</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -852,23 +876,19 @@ export function Header({
               )}
             </div>
 
-            {/* YouTube-style Instant Subscribe Button */}
-            <div className="shrink-0 ml-1.5">
-              <button
-                type="button"
-                onClick={onToggleSubscribe}
-                aria-pressed={isSubscribed}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold whitespace-nowrap transition-colors shadow-2xs cursor-pointer ${
-                  isSubscribed
-                    ? 'bg-stone-200 dark:bg-stone-800 text-stone-900 dark:text-stone-100 border border-stone-300 dark:border-stone-700 hover:bg-stone-300 dark:hover:bg-stone-700'
-                    : 'bg-[#cc0000] hover:bg-[#b30000] text-white'
-                }`}
-                aria-label={isSubscribed ? 'সাবস্ক্রাইবড' : 'সাবস্ক্রাইব'}
-                title={isSubscribed ? 'সাবস্ক্রাইব করা আছে — বাতিল করতে ক্লিক করুন' : 'দেশকথন সাবস্ক্রাইব করুন'}
-              >
-                <span>{isSubscribed ? 'সাবস্ক্রাইবড' : 'সাবস্ক্রাইব'}</span>
-              </button>
-            </div>
+            {!isSubscribed && (
+              <div className="shrink-0 ml-1.5">
+                <button
+                  type="button"
+                  onClick={onToggleSubscribe}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold whitespace-nowrap transition-colors shadow-2xs cursor-pointer bg-[#cc0000] hover:bg-[#b30000] text-white"
+                  aria-label="সাবস্ক্রাইব"
+                  title="দেশকথন সাবস্ক্রাইব করুন"
+                >
+                  <span>সাবস্ক্রাইব</span>
+                </button>
+              </div>
+            )}
 
             {/* Tablet & Desktop Menubar Right Utility Icons */}
             <div className="hidden md:flex items-center gap-0.5 shrink-0 relative z-20 bg-white/95 dark:bg-[#12151b]/95 pl-2 border-l border-stone-200 dark:border-stone-800">

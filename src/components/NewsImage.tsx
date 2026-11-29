@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface NewsImageProps {
   src?: string;
@@ -13,33 +13,30 @@ export function NewsImage({
   title,
   className = 'w-full h-full object-cover',
 }: NewsImageProps) {
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const [hasError, setHasError] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
 
+  const normalizedSrc = (src || '').trim();
   const isLogoOrEmpty =
-    !src ||
-    !src.trim() ||
-    src.toLowerCase().includes('/logo.svg') ||
-    src.toLowerCase().includes('/logo-dark.svg');
+    !normalizedSrc ||
+    normalizedSrc === '/default-article.png' ||
+    normalizedSrc.toLowerCase().includes('/logo.svg') ||
+    normalizedSrc.toLowerCase().includes('/logo-dark.svg');
 
   useEffect(() => {
     setHasError(false);
-    setIsLoaded(isLogoOrEmpty || src === '/default-article.png');
-
-    if (isLogoOrEmpty || src === '/default-article.png') return;
-
-    // If a remote image stalls past 6 seconds, switch permanently to the website default image
-    const timer = window.setTimeout(() => {
-      setIsLoaded((loaded) => {
-        if (!loaded) {
-          setHasError(true);
-        }
-        return loaded;
-      });
-    }, 6000);
-
-    return () => window.clearTimeout(timer);
-  }, [src, isLogoOrEmpty]);
+    if (isLogoOrEmpty) {
+      setIsLoaded(true);
+      return;
+    }
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setIsLoaded(true);
+    } else {
+      setIsLoaded(false);
+    }
+  }, [normalizedSrc, isLogoOrEmpty]);
 
   const safeAlt = (alt || 'দেশকথন সংবাদচিত্র').trim();
   const safeTitle = (title || safeAlt).trim();
@@ -57,18 +54,33 @@ export function NewsImage({
   }
 
   return (
-    <img
-      src={src}
-      alt={safeAlt}
-      title={safeTitle}
-      referrerPolicy="no-referrer"
-      onLoad={() => setIsLoaded(true)}
-      onError={() => setHasError(true)}
-      loading="lazy"
-      decoding="async"
-      className={`${className} bg-[url('/default-article.png')] bg-cover bg-center ${
-        isLoaded ? '' : 'text-transparent'
-      }`}
-    />
+    <div className="relative w-full h-full overflow-hidden">
+      {!isLoaded && (
+        <img
+          src="/default-article.png"
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          className={`${className} absolute inset-0 w-full h-full object-cover pointer-events-none select-none`}
+        />
+      )}
+      <img
+        ref={imgRef}
+        src={normalizedSrc}
+        alt={safeAlt}
+        title={safeTitle}
+        referrerPolicy="no-referrer"
+        onLoad={() => setIsLoaded(true)}
+        onError={() => {
+          setHasError(true);
+          setIsLoaded(false);
+        }}
+        loading="eager"
+        decoding="async"
+        className={`${className} relative z-10 transition-opacity duration-200 ${
+          isLoaded ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
+    </div>
   );
 }

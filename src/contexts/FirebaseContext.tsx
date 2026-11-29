@@ -158,6 +158,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   const [remoteSettings, setRemoteSettings] = useState<Partial<SiteSettings> | null>(null);
   const [withdrawals, setWithdrawals] = useState<WithdrawalRequest[]>([]);
   const [remoteAnalyticsEvents, setRemoteAnalyticsEvents] = useState<AnalyticsEventItem[]>([]);
+  const [serverAnalyticsEvents, setServerAnalyticsEvents] = useState<AnalyticsEventItem[]>([]);
   const [localAnalyticsEvents, setLocalAnalyticsEvents] = useState<AnalyticsEventItem[]>(() =>
     getLocalAnalyticsEvents()
   );
@@ -446,6 +447,21 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         },
         (err) => handleFirestoreError(err, OperationType.GET, 'analyticsConfig/monetization')
       );
+
+      void user
+        .getIdToken()
+        .then((token) =>
+          fetch('/api/analytics/events', {
+            headers: { Authorization: `Bearer ${token}` },
+          })
+        )
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data && Array.isArray(data.events)) {
+            setServerAnalyticsEvents(data.events as AnalyticsEventItem[]);
+          }
+        })
+        .catch(() => {});
     }
 
     return () => {
@@ -757,7 +773,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       isPinned: Boolean(input.isPinned),
       isBreaking: Boolean(input.isBreaking),
       isTrending: Boolean(input.isTrending),
-      viewCount: Math.max(0, Number(input.viewCount || 1)),
+      viewCount: Math.max(0, Number(input.viewCount ?? 0)),
       readingTimeMinutes: Math.max(1, Number(input.readingTimeMinutes || 3)),
       tags,
       createdByUid: existingSnap.exists()
@@ -960,13 +976,16 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   const analyticsEvents = useMemo(() => {
     const byId = new Map<string, AnalyticsEventItem>();
     remoteAnalyticsEvents.forEach((e) => byId.set(e.id, e));
+    serverAnalyticsEvents.forEach((e) => {
+      if (e?.id && !byId.has(e.id)) byId.set(e.id, e);
+    });
     localAnalyticsEvents.forEach((e) => {
       if (!byId.has(e.id)) byId.set(e.id, e);
     });
     return Array.from(byId.values()).sort((a, b) =>
       String(b.createdAtIso || b.dayKey).localeCompare(String(a.createdAtIso || a.dayKey))
     );
-  }, [remoteAnalyticsEvents, localAnalyticsEvents]);
+  }, [remoteAnalyticsEvents, serverAnalyticsEvents, localAnalyticsEvents]);
 
   const buildAnalyticsFirestorePayload = (item: AnalyticsEventItem, uid: string) => {
     const cleanId = sanitizeId(item.id || `evt-${Date.now()}`);
@@ -1127,6 +1146,13 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
           .finally(() => {
             inFlightAnalyticsIds.delete(cleanId);
           });
+      } else if (typeof fetch !== 'undefined') {
+        void fetch('/api/analytics/track', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify(item),
+        }).catch(() => {});
       }
     },
     []

@@ -36,7 +36,7 @@ export function HomePage({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-1 pb-4 sm:pt-1.5 sm:pb-6 space-y-5">
-      <AdBanner slotId="AD-01" adSlots={adSlots} />
+      <AdBanner slotId="AD-02" adSlots={adSlots} />
 
       <div className="space-y-5">
         {orderedSections.map((section) => {

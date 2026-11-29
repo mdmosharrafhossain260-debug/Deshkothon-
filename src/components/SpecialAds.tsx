@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Bell,
   ExternalLink,
   Pause,
   Play,
-  Sparkles,
   Volume2,
   VolumeX,
   X,
@@ -12,6 +10,7 @@ import {
 import { useFirebase } from '../contexts/FirebaseContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import type { AdSlot } from '../types/news';
+import { cleanAdHeadline, resolveAdImageUrl } from '../utils/adAssets';
 import { sanitizeAdHref } from '../utils/adNetworks';
 import { AdNetworkEmbed } from './AdNetworkEmbed';
 import defaultNotifyThumb1 from '../assets/images/hero_dhaka_metro_1795069583224.jpg';
@@ -139,7 +138,7 @@ export function NotificationAd({
 
   return (
     <div
-      className="fixed bottom-14 sm:bottom-16 right-3 sm:right-5 z-[45] flex flex-col gap-2.5 w-[calc(100vw-24px)] max-w-[350px] print:hidden"
+      className="fixed bottom-14 sm:bottom-16 right-3 sm:right-5 z-[45] flex flex-col items-end gap-2.5 max-w-[calc(100vw-24px)] print:hidden"
       role="region"
       aria-label={ui('নোটিফিকেশন বিজ্ঞাপন', 'Notification Advertisement')}
     >
@@ -149,10 +148,11 @@ export function NotificationAd({
             item.slot.adNetwork !== 'custom' &&
             (item.slot.desktopCode?.trim() || item.slot.mobileCode?.trim())
         );
-        const headline = item.slot?.adText?.trim()
-          ? t(item.slot.adText.trim())
-          : ui(item.defaultHeadlineBn, item.defaultHeadlineEn);
-        const thumbUrl = item.slot?.imageUrl?.trim() || item.defaultThumb;
+        const headline = cleanAdHeadline(
+          item.slot?.adText ? t(item.slot.adText) : '',
+          ui(item.defaultHeadlineBn, item.defaultHeadlineEn)
+        );
+        const thumbUrl = resolveAdImageUrl(item.slot?.imageUrl, item.defaultThumb);
         const targetUrl = sanitizeAdHref(item.slot?.targetUrl?.trim() || '#contact');
         const isExternal = targetUrl.startsWith('http');
 
@@ -171,35 +171,25 @@ export function NotificationAd({
         return (
           <div
             key={`${item.id}-${routeKey}`}
-            className="bg-white dark:bg-[#171b24] border border-stone-200 dark:border-stone-700 rounded-md shadow-2xl overflow-hidden transition-all duration-300"
+            className="relative bg-white dark:bg-[#171b24] border border-stone-200 dark:border-stone-700 rounded-md shadow-2xl overflow-hidden transition-all duration-300 w-[min(calc(100vw-24px),320px)] aspect-[320/50]"
           >
-            <div className="bg-gradient-to-r from-rose-900 to-rose-800 px-3 py-1 flex items-center justify-between text-white">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-300 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-400" />
-                </span>
-                <Bell className="w-3 h-3 text-amber-300" />
-                <span>{ui(item.badgeBn, item.badgeEn)}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => dismissOne(item.id)}
-                className="p-0.5 rounded hover:bg-white/15 text-stone-200 hover:text-white transition-colors cursor-pointer"
-                aria-label={ui('নোটিফিকেশন বন্ধ করুন', 'Close notification')}
-                title={ui('বন্ধ করুন', 'Close')}
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => dismissOne(item.id)}
+              className="absolute top-1 right-1 z-20 p-1 rounded-full bg-stone-900/75 hover:bg-rose-800 text-white transition-colors cursor-pointer"
+              aria-label={ui('বন্ধ করুন', 'Close')}
+              title={ui('বন্ধ করুন', 'Close')}
+            >
+              <X className="w-3 h-3" />
+            </button>
 
             {hasNetworkCode && item.slot ? (
-              <div className="p-2">
-                <AdNetworkEmbed slot={item.slot} compact className="my-0!" />
+              <div className="w-full h-full">
+                <AdNetworkEmbed slot={item.slot} compact scaleToFit skipImpressionTrack />
               </div>
             ) : (
-              <div className="p-2.5 flex items-start gap-2.5">
-                <div className="w-14 h-14 rounded overflow-hidden bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shrink-0">
+              <div className="w-full h-full px-1.5 pr-6 flex items-center gap-2">
+                <div className="w-10 h-9 rounded-sm overflow-hidden bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shrink-0">
                   <img
                     src={thumbUrl}
                     alt={headline}
@@ -210,41 +200,31 @@ export function NotificationAd({
                   />
                 </div>
 
-                <div className="flex-1 min-w-0 space-y-1.5">
-                  <p className="text-xs font-serif font-bold text-stone-900 dark:text-stone-100 leading-snug line-clamp-2">
-                    {headline}
-                  </p>
-                  <div className="flex items-center justify-between gap-2">
-                    {isExternal ? (
-                      <a
-                        href={targetUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={handleClick}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-rose-900 hover:bg-rose-800 text-white text-[11px] font-bold rounded transition-colors cursor-pointer"
-                      >
-                        <span>{ui('বিস্তারিত দেখুন', 'View Details')}</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={handleClick}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-rose-900 hover:bg-rose-800 text-white text-[11px] font-bold rounded transition-colors cursor-pointer"
-                      >
-                        <span>{ui('বিস্তারিত দেখুন', 'View Details')}</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => dismissOne(item.id)}
-                      className="text-[11px] text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 cursor-pointer"
-                    >
-                      {ui('বাদ দিন', 'Dismiss')}
-                    </button>
-                  </div>
-                </div>
+                <p className="flex-1 min-w-0 text-[11px] font-serif font-bold text-stone-900 dark:text-stone-100 leading-tight line-clamp-2">
+                  {headline}
+                </p>
+
+                {isExternal ? (
+                  <a
+                    href={targetUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={handleClick}
+                    className="inline-flex items-center gap-1 px-2 py-1 bg-rose-900 hover:bg-rose-800 text-white text-[10px] font-bold rounded transition-colors cursor-pointer shrink-0"
+                  >
+                    <span>{ui('দেখুন', 'View')}</span>
+                    <ExternalLink className="w-2.5 h-2.5" />
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleClick}
+                    className="inline-flex items-center gap-1 px-2 py-1 bg-rose-900 hover:bg-rose-800 text-white text-[10px] font-bold rounded transition-colors cursor-pointer shrink-0"
+                  >
+                    <span>{ui('দেখুন', 'View')}</span>
+                    <ExternalLink className="w-2.5 h-2.5" />
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -362,7 +342,9 @@ export function EntryVideoAd({
   };
 
   const posterImage =
-    !isMp4 && !youtubeId && mediaUrl ? mediaUrl : defaultVideoPoster;
+    !isMp4 && !youtubeId && mediaUrl
+      ? resolveAdImageUrl(mediaUrl, defaultVideoPoster)
+      : defaultVideoPoster;
 
   const currentSec = Math.round((progress / 100) * 15);
 
@@ -371,38 +353,26 @@ export function EntryVideoAd({
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-sm print:hidden transition-opacity duration-200"
       role="dialog"
       aria-modal="true"
-      aria-label={ui('প্রবেশ ভিডিও বিজ্ঞাপন', 'Intro Video Advertisement')}
+      aria-label={ui('ভিডিও বিজ্ঞাপন', 'Video Advertisement')}
     >
-      <div className="relative w-full max-w-2xl bg-stone-950 border border-stone-700 rounded-md shadow-2xl overflow-hidden text-white">
-        {/* Top Ad Header Bar */}
-        <div className="px-3.5 py-2 bg-stone-900 border-b border-stone-800 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs">
-            <span className="px-2 py-0.5 rounded bg-rose-800 text-amber-300 font-bold text-[10px] tracking-wide uppercase flex items-center gap-1">
-              <Sparkles className="w-3 h-3" />
-              {ui('ভিডিও বিজ্ঞাপন', 'Video Ad')}
-            </span>
-            <span className="text-stone-300 font-medium truncate">
-              {ui('দেশকথন স্পনসরড ভিডিও', 'DeshKothon Sponsored Video')}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setDismissed(true)}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-stone-800 hover:bg-rose-800 text-stone-200 hover:text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
-            aria-label={ui('ভিডিও বিজ্ঞাপন বন্ধ করুন', 'Close video advertisement')}
-          >
-            <span>{ui('বন্ধ করুন', 'Close')}</span>
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
+      <div className="relative w-[min(92vw,max(50vw,340px),88.8vh)] bg-stone-950 border border-stone-700 rounded-md shadow-2xl overflow-hidden text-white">
+        <button
+          type="button"
+          onClick={() => setDismissed(true)}
+          className="absolute top-2 right-2 z-30 w-7 h-7 rounded-full bg-black/75 hover:bg-rose-800 text-white flex items-center justify-center transition-colors cursor-pointer"
+          aria-label={ui('বন্ধ করুন', 'Close')}
+          title={ui('বন্ধ করুন', 'Close')}
+        >
+          <X className="w-4 h-4" />
+        </button>
 
-        {/* Video Stage or Third-Party Network Stage */}
+        {/* 300x250 Aspect-Ratio Video Stage scaled to Half-Screen */}
         {hasNetworkCode && slot ? (
-          <div className="p-3 bg-stone-950">
-            <AdNetworkEmbed slot={slot} className="my-0! bg-stone-900! border-stone-800!" />
+          <div className="w-full aspect-[300/250] bg-stone-950">
+            <AdNetworkEmbed slot={slot} scaleToFit skipImpressionTrack />
           </div>
         ) : (
-        <div className="relative aspect-video w-full bg-black overflow-hidden">
+        <div className="relative w-full aspect-[300/250] bg-black overflow-hidden">
           {youtubeId ? (
             <iframe
               src={`https://www.youtube.com/embed/${youtubeId}?autoplay=1&mute=1&playsinline=1&rel=0`}

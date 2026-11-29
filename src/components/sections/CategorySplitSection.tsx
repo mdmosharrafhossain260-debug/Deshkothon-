@@ -75,7 +75,7 @@ export function CategorySplitSection({
               className="py-3.5 first:pt-0 last:pb-0 group cursor-pointer flex gap-3.5 items-start"
             >
               <div className="flex-1 min-w-0 space-y-1">
-                <h4 className="text-sm sm:text-base font-bold font-serif text-stone-950 dark:text-stone-50 group-hover:text-rose-800 dark:group-hover:text-rose-400 leading-snug line-clamp-2">
+                <h4 className="text-sm sm:text-base font-bold font-serif text-stone-950 dark:text-stone-50 group-hover:text-rose-800 dark:group-hover:text-rose-400 leading-snug">
                   {art.title}
                 </h4>
                 <p className="text-xs text-stone-500 dark:text-stone-400 line-clamp-2 leading-relaxed">
