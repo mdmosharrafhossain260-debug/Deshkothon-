@@ -17,14 +17,12 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import {
-  getArticleViewBonus,
-  INITIAL_AFFILIATE_PRODUCTS,
-} from '../data/newsStore';
+import { getArticleViewBonus } from '../data/newsStore';
 import { useFirebase } from '../contexts/FirebaseContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import type { AdSlot, AffiliateProduct, Article, CommentItem, PageRoute } from '../types/news';
 import { formatBnDate, formatRelativeBnTime, getLangLocale, toBn } from '../utils/bengali';
+import { buildArticleSharePayload } from '../utils/socialShare';
 import { AdBanner } from './AdBanner';
 import { HorizontalCard } from './ArticleCards';
 import { NewsImage } from './NewsImage';
@@ -59,6 +57,7 @@ export function ArticleDetail({
   const {
     user,
     userAccount,
+    affiliateLinks,
     settings,
     bookmarks,
     toggleUserBookmark,
@@ -66,6 +65,7 @@ export function ArticleDetail({
     submitArticleComment,
     updateUserProfile,
     trackArticleView,
+    trackAffiliateClick,
   } = useFirebase();
   const { lang, ui, translateAffiliate } = useLanguage();
 
@@ -139,70 +139,65 @@ export function ArticleDetail({
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const affiliateProduct: AffiliateProduct | null = (() => {
-    const raw = (() => {
-      if (article.affiliateProduct) return article.affiliateProduct;
-      const active = INITIAL_AFFILIATE_PRODUCTS.filter((p) => p.isActive);
-      if (active.length === 0) return null;
-      const text = `${article.title} ${article.content}`.toLowerCase();
-      return (
-        active.find((p) => p.keywords?.some((kw) => text.includes(kw.toLowerCase()))) ||
-        active.find((p) => p.targetCategories?.includes(article.categoryId)) ||
-        active[0]
-      );
-    })();
-    return raw ? translateAffiliate(raw) : null;
-  })();
-
-  const rawShareUrl =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}/article/${encodeURIComponent(article.slug || article.id)}`
-      : `https://deshkothon.vercel.app/article/${encodeURIComponent(article.slug || article.id)}`;
-  const shareUrl = encodeURIComponent(rawShareUrl);
-
-  const shareHashtagTokens = (() => {
-    const rawItems = [
-      ...(Array.isArray(article.tags) ? article.tags : []),
-      article.categoryName,
-      'দেশকথন',
-      'DeshKothon',
-    ];
-    const result: string[] = [];
-    const seen = new Set<string>();
-    for (const raw of rawItems) {
-      const cleaned = String(raw || '')
-        .trim()
-        .replace(/^#+/, '')
-        .replace(/[^\p{L}\p{N}\u0980-\u09FF_]+/gu, '_')
-        .replace(/^_+|_+$/g, '');
-      if (!cleaned || cleaned.length < 2) continue;
-      const lower = cleaned.toLowerCase();
-      if (seen.has(lower)) continue;
-      seen.add(lower);
-      result.push(cleaned);
-      if (result.length >= 6) break;
+  const rawAffiliateProduct: AffiliateProduct | null = (() => {
+    if (settings.affiliatesEnabled === false) return null;
+    if (article.affiliateProduct && article.affiliateProduct.isActive !== false) {
+      return article.affiliateProduct;
     }
-    return result;
+    const active = affiliateLinks.filter((p) => p.isActive);
+    if (active.length === 0) return null;
+    const text = `${article.title} ${article.content} ${article.categoryName}`.toLowerCase();
+
+    // 1. Exact category match assigned by admin
+    const exactCategoryMatch = active.find(
+      (p) => Array.isArray(p.targetCategories) && p.targetCategories.includes(article.categoryId)
+    );
+    if (exactCategoryMatch) return exactCategoryMatch;
+
+    // 2. Keyword match
+    const keywordMatch = active.find(
+      (p) =>
+        Array.isArray(p.keywords) &&
+        p.keywords.some((kw) => kw.trim() && text.includes(kw.trim().toLowerCase()))
+    );
+    if (keywordMatch) return keywordMatch;
+
+    // 3. Global ('all' categories or empty targetCategories fallback)
+    const allCategoryMatch = active.find(
+      (p) =>
+        !Array.isArray(p.targetCategories) ||
+        p.targetCategories.length === 0 ||
+        p.targetCategories.includes('all')
+    );
+    return allCategoryMatch || null;
   })();
 
-  const shareHashtagsString = shareHashtagTokens.map((t) => `#${t}`).join(' ');
-  const sharePostBody = `${article.title}\n\n${shareHashtagsString}`.trim();
-  const shareFullText = `${sharePostBody}\n${rawShareUrl}`;
+  const affiliateProduct: AffiliateProduct | null = rawAffiliateProduct
+    ? translateAffiliate(rawAffiliateProduct)
+    : null;
 
-  const shareTitle = encodeURIComponent(article.title);
-  const encodedSharePostBody = encodeURIComponent(sharePostBody);
-  const encodedShareFullText = encodeURIComponent(shareFullText);
-  const encodedPrimaryHashtag = encodeURIComponent(
-    shareHashtagTokens[0] ? `#${shareHashtagTokens[0]}` : '#DeshKothon'
-  );
-  const encodedTweetHashtags = encodeURIComponent(shareHashtagTokens.slice(0, 5).join(','));
+  const safeAffiliateHref = (() => {
+    const raw = (affiliateProduct?.productUrl || '').trim();
+    if (/^https?:\/\//i.test(raw)) return raw;
+    return '';
+  })();
+
+  const sharePayload = buildArticleSharePayload(article, undefined, lang);
 
   const handleCopy = () => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(shareFullText).catch(() => {});
+      navigator.clipboard.writeText(sharePayload.fullText).catch(() => {});
     }
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setTimeout(() => setCopied(false), 2400);
+  };
+
+  const handleAutoCopyShareCaption = () => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(sharePayload.fullText).catch(() => {});
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2400);
   };
 
   const handleNativeRichShare = async () => {
@@ -210,8 +205,8 @@ export function ArticleDetail({
       try {
         await navigator.share({
           title: article.title,
-          text: sharePostBody,
-          url: rawShareUrl,
+          text: sharePayload.postBody,
+          url: sharePayload.rawUrl,
         });
         return;
       } catch {
@@ -367,16 +362,12 @@ export function ArticleDetail({
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-stone-100 dark:border-stone-800 print:hidden">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <a
-                    href={`https://www.facebook.com/sharer/sharer.php?u=${shareUrl}&quote=${encodedSharePostBody}&hashtag=${encodedPrimaryHashtag}`}
+                    href={`https://www.facebook.com/sharer/sharer.php?u=${sharePayload.encodedUrl}&quote=${sharePayload.encodedPostBody}&hashtag=${sharePayload.encodedPrimaryHashtag}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() => {
-                      if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                        navigator.clipboard.writeText(shareFullText).catch(() => {});
-                      }
-                    }}
+                    onClick={handleAutoCopyShareCaption}
                     className="w-8 h-8 flex items-center justify-center bg-[#1877F2] text-white rounded hover:opacity-90 transition-opacity shadow-2xs"
-                    title={ui('ফেসবুকে শিরোনাম ও ট্যাগসহ শেয়ার করুন', 'Share on Facebook with Title & Hashtags')}
+                    title={ui('ফেসবুকে আকর্ষণীয় পোস্ট, হ্যাশট্যাগ ও নিউজ কার্ডসহ শেয়ার করুন', 'Share on Facebook with Ready Post, Hashtags & Card')}
                     aria-label={ui('ফেসবুকে শেয়ার করুন', 'Share on Facebook')}
                   >
                     <FacebookBrandIcon className="w-3.5 h-3.5" />
@@ -385,9 +376,9 @@ export function ArticleDetail({
                     href={settings.youtubeUrl?.trim() || 'https://www.youtube.com/'}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={handleCopy}
+                    onClick={handleAutoCopyShareCaption}
                     className="w-8 h-8 flex items-center justify-center bg-[#FF0000] text-white rounded hover:opacity-90 transition-opacity shadow-2xs"
-                    title={ui('ইউটিউবে শেয়ার করুন (শিরোনাম, ট্যাগ ও লিংক কপি হবে)', 'Share on YouTube (copies title, tags & link)')}
+                    title={ui('ইউটিউবে শেয়ার করুন (শিরোনাম, হ্যাশট্যাগ ও লিংক কপি হবে)', 'Share on YouTube (copies ready post, hashtags & link)')}
                     aria-label={ui('ইউটিউবে শেয়ার করুন', 'Share on YouTube')}
                   >
                     <YouTubeBrandIcon className="w-3.5 h-3.5" />
@@ -396,70 +387,68 @@ export function ArticleDetail({
                     href={settings.instagramUrl?.trim() || 'https://www.instagram.com/'}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={handleCopy}
+                    onClick={handleAutoCopyShareCaption}
                     className="w-8 h-8 flex items-center justify-center bg-gradient-to-tr from-[#f58529] via-[#dd2a7b] to-[#8134af] text-white rounded hover:opacity-90 transition-opacity shadow-2xs"
-                    title={ui('ইনস্টাগ্রামে শেয়ার করুন (শিরোনাম, ট্যাগ ও লিংক কপি হবে)', 'Share on Instagram (copies title, tags & link)')}
+                    title={ui('ইনস্টাগ্রামে শেয়ার করুন (শিরোনাম, হ্যাশট্যাগ ও লিংক কপি হবে)', 'Share on Instagram (copies ready post, hashtags & link)')}
                     aria-label={ui('ইনস্টাগ্রামে শেয়ার করুন', 'Share on Instagram')}
                   >
                     <InstagramBrandIcon className="w-3.5 h-3.5" />
                   </a>
                   <a
-                    href={`https://twitter.com/intent/tweet?text=${shareTitle}&hashtags=${encodedTweetHashtags}&url=${shareUrl}`}
+                    href={`https://twitter.com/intent/tweet?text=${sharePayload.encodedXTweetText}&hashtags=${sharePayload.encodedTweetHashtags}&url=${sharePayload.encodedUrl}`}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={handleAutoCopyShareCaption}
                     className="w-8 h-8 flex items-center justify-center bg-stone-950 text-white rounded hover:opacity-90 transition-opacity shadow-2xs"
-                    title={ui('টুইটার / এক্সে ট্যাগসহ শেয়ার করুন', 'Share on X (Twitter) with Hashtags')}
+                    title={ui('টুইটার / এক্সে র‍্যাংকিং হ্যাশট্যাগসহ শেয়ার করুন', 'Share on X (Twitter) with Ranking Hashtags')}
                     aria-label={ui('টুইটার / এক্সে শেয়ার করুন', 'Share on X (Twitter)')}
                   >
                     <XTwitterBrandIcon className="w-3.5 h-3.5" />
                   </a>
                   <a
-                    href={`https://www.linkedin.com/sharing/share-offsite/?url=${shareUrl}`}
+                    href={`https://www.linkedin.com/sharing/share-offsite/?url=${sharePayload.encodedUrl}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() => {
-                      if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                        navigator.clipboard.writeText(shareFullText).catch(() => {});
-                      }
-                    }}
+                    onClick={handleAutoCopyShareCaption}
                     className="w-8 h-8 flex items-center justify-center bg-[#0A66C2] text-white rounded hover:opacity-90 transition-opacity shadow-2xs"
-                    title={ui('লিংকডইনে শেয়ার করুন', 'Share on LinkedIn')}
+                    title={ui('লিংকডইনে প্রস্তুত পোস্ট ও হ্যাশট্যাগসহ শেয়ার করুন', 'Share on LinkedIn with Ready Post & Hashtags')}
                     aria-label={ui('লিংকডইনে শেয়ার করুন', 'Share on LinkedIn')}
                   >
                     <LinkedInBrandIcon className="w-3.5 h-3.5" />
                   </a>
                   <a
-                    href={`https://www.threads.net/intent/post?text=${encodedShareFullText}`}
+                    href={`https://www.threads.net/intent/post?text=${sharePayload.encodedFullText}`}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={handleAutoCopyShareCaption}
                     className="w-8 h-8 flex items-center justify-center bg-neutral-900 text-white rounded hover:opacity-90 transition-opacity shadow-2xs"
-                    title={ui('থ্রেডসে ট্যাগসহ শেয়ার করুন', 'Share on Threads with Hashtags')}
+                    title={ui('থ্রেডসে প্রস্তুত পোস্ট ও হ্যাশট্যাগসহ শেয়ার করুন', 'Share on Threads with Ready Post & Hashtags')}
                     aria-label={ui('থ্রেডসে শেয়ার করুন', 'Share on Threads')}
                   >
                     <ThreadsBrandIcon className="w-3.5 h-3.5" />
                   </a>
                   <a
-                    href={`https://api.whatsapp.com/send?text=${encodedShareFullText}`}
+                    href={`https://api.whatsapp.com/send?text=${sharePayload.encodedWhatsappText}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-8 h-8 flex items-center justify-center bg-[#25D366] text-white rounded hover:opacity-90 transition-opacity shadow-2xs"
-                    title={ui('হোয়াটসঅ্যাপে কার্ড, শিরোনাম ও ট্যাগসহ পাঠান', 'Share on WhatsApp with Card, Title & Tags')}
+                    title={ui('হোয়াটসঅ্যাপে কার্ড, শিরোনাম ও হ্যাশট্যাগসহ পাঠান', 'Share on WhatsApp with Card, Title & Hashtags')}
                     aria-label={ui('হোয়াটসঅ্যাপে শেয়ার করুন', 'Share on WhatsApp')}
                   >
                     <WhatsAppBrandIcon className="w-3.5 h-3.5" />
                   </a>
                   <a
-                    href={`https://t.me/share/url?url=${shareUrl}&text=${encodedSharePostBody}`}
+                    href={`https://t.me/share/url?url=${sharePayload.encodedUrl}&text=${sharePayload.encodedPostBody}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-8 h-8 flex items-center justify-center bg-[#229ED9] text-white rounded hover:opacity-90 transition-opacity shadow-2xs"
-                    title={ui('টেলিগ্রামে শিরোনাম ও ট্যাগসহ শেয়ার করুন', 'Share on Telegram with Title & Tags')}
+                    title={ui('টেলিগ্রামে শিরোনাম ও হ্যাশট্যাগসহ শেয়ার করুন', 'Share on Telegram with Title & Hashtags')}
                     aria-label={ui('টেলিগ্রামে শেয়ার করুন', 'Share on Telegram')}
                   >
                     <TelegramBrandIcon className="w-3.5 h-3.5" />
                   </a>
                   <a
-                    href={`mailto:?subject=${shareTitle}&body=${encodedShareFullText}`}
+                    href={`mailto:?subject=${sharePayload.encodedTitle}&body=${sharePayload.encodedFullText}`}
                     className="w-8 h-8 flex items-center justify-center bg-rose-700 text-white rounded hover:bg-rose-800 transition-colors shadow-2xs"
                     title={ui('ইমেইলে শেয়ার করুন', 'Share via Email')}
                     aria-label={ui('ইমেইলে শেয়ার করুন', 'Share via Email')}
@@ -483,11 +472,15 @@ export function ArticleDetail({
                         ? 'bg-emerald-600 text-white border-emerald-700'
                         : 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700 hover:bg-stone-200 dark:hover:bg-stone-700'
                     }`}
-                    title={ui('শিরোনাম, ট্যাগ ও লিংক কপি করুন', 'Copy title, hashtags & link')}
-                    aria-label={ui('লিংক কপি করুন', 'Copy link')}
+                    title={ui('প্রস্তুত পোস্ট, হ্যাশট্যাগ ও লিংক কপি করুন', 'Copy ready post, hashtags & link')}
+                    aria-label={ui('লিংক ও পোস্ট কপি করুন', 'Copy post & link')}
                   >
                     {copied ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
-                    <span>{copied ? ui('কপি হয়েছে', 'Copied') : ui('লিংক কপি', 'Copy Link')}</span>
+                    <span>
+                      {copied
+                        ? ui('পোস্ট ও হ্যাশট্যাগ কপি হয়েছে ✓', 'Post & Hashtags Copied ✓')
+                        : ui('পোস্ট ও লিংক কপি', 'Copy Post & Link')}
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -658,15 +651,38 @@ export function ArticleDetail({
                           </p>
                         )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('contact')}
-                        className="px-4 py-2.5 bg-rose-900 hover:bg-rose-800 text-white text-xs font-bold rounded flex items-center gap-1.5 shrink-0 transition-colors shadow-xs cursor-pointer"
-                      >
-                        <ShoppingBag className="w-3.5 h-3.5" />
-                        <span>{affiliateProduct.ctaText || ui('অফারটি দেখুন', 'View Offer')}</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </button>
+                      {safeAffiliateHref ? (
+                        <a
+                          href={safeAffiliateHref}
+                          target="_blank"
+                          rel="noopener noreferrer sponsored"
+                          onClick={() => {
+                            if (rawAffiliateProduct) {
+                              trackAffiliateClick(rawAffiliateProduct, article);
+                            }
+                          }}
+                          className="px-4 py-2.5 bg-rose-900 hover:bg-rose-800 text-white text-xs font-bold rounded flex items-center gap-1.5 shrink-0 transition-colors shadow-xs"
+                        >
+                          <ShoppingBag className="w-3.5 h-3.5" />
+                          <span>{affiliateProduct.ctaText || ui('অফারটি দেখুন', 'View Offer')}</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (rawAffiliateProduct) {
+                              trackAffiliateClick(rawAffiliateProduct, article);
+                            }
+                            onNavigate('contact');
+                          }}
+                          className="px-4 py-2.5 bg-rose-900 hover:bg-rose-800 text-white text-xs font-bold rounded flex items-center gap-1.5 shrink-0 transition-colors shadow-xs cursor-pointer"
+                        >
+                          <ShoppingBag className="w-3.5 h-3.5" />
+                          <span>{affiliateProduct.ctaText || ui('অফারটি দেখুন', 'View Offer')}</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </button>
+                      )}
                     </div>
                   )}
                 </Fragment>

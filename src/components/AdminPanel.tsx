@@ -16,6 +16,7 @@ import {
   Image as ImageIcon,
   LayoutDashboard,
   LayoutGrid,
+  Link2,
   Loader2,
   LogIn,
   LogOut,
@@ -25,12 +26,14 @@ import {
   Monitor,
   MousePointerClick,
   Newspaper,
+  Plus,
   Save,
   Search,
   Send,
   Settings,
   ShieldAlert,
   ShieldCheck,
+  ShoppingBag,
   SlidersHorizontal,
   Smartphone,
   Sparkles,
@@ -45,7 +48,16 @@ import {
 import { useAutoPublisher } from '../contexts/AutoPublisherContext';
 import { useFirebase } from '../contexts/FirebaseContext';
 import { INITIAL_HOMEPAGE_SECTIONS } from '../data/newsStore';
-import type { AdNetworkId, AdSlot, Article, Category, CommentItem, PageRoute, UserAccount } from '../types/news';
+import type {
+  AdNetworkId,
+  AdSlot,
+  AffiliateProduct,
+  Article,
+  Category,
+  CommentItem,
+  PageRoute,
+  UserAccount,
+} from '../types/news';
 import { AD_NETWORKS, getAdNetworkOption } from '../utils/adNetworks';
 import {
   getDateKeys,
@@ -55,7 +67,7 @@ import {
 } from '../utils/analyticsTracker';
 import { formatBnDate, toBn } from '../utils/bengali';
 import { WebsiteRecentPostsSearch } from './admin/WebsiteRecentPostsSearch';
-import { SECTION_TYPE_REGISTRY } from './sections';
+import { buildOrderedSections, SECTION_TYPE_REGISTRY } from './sections';
 
 interface AdminPanelProps {
   categories: Category[];
@@ -70,6 +82,7 @@ type AdminTab =
   | 'categories'
   | 'news-cards'
   | 'advertisements'
+  | 'affiliate-links'
   | 'media'
   | 'homepage-builder'
   | 'comments'
@@ -79,56 +92,369 @@ type AdminTab =
   | 'settings'
   | 'audit-logs';
 
-const PRESET_SLOTS: Array<{
+type AdSectionGroup =
+  | 'header_special'
+  | 'homepage_section'
+  | 'article_page'
+  | 'sidebar'
+  | 'category_latest'
+  | 'footer_sticky';
+
+interface PresetAdSlotDef {
   id: string;
   name: string;
   position: string;
+  sectionGroup: AdSectionGroup;
+  sectionBadge: string;
+  keywords?: string;
   adType?: string;
   defaultText?: string;
   defaultImage?: string;
-}> = [
+}
+
+const PRESET_SLOTS: PresetAdSlotDef[] = [
   {
     id: 'AD-VIDEO-ENTRY',
     name: 'ওয়েবসাইট প্রবেশ ভিডিও অ্যাড (৩০০×২৫০ অনুপাত · হাফ স্ক্রিন)',
     position: 'entry_video_overlay',
+    sectionGroup: 'header_special',
+    sectionBadge: 'প্রবেশ ভিডিও পপআপ',
+    keywords: 'video entry overlay popup প্রবেশ ভিডিও অ্যাড',
     adType: 'video',
     defaultText: 'দেশকথন ডিজিটাল ভিডিও স্পনসরশিপ — আপনার ব্র্যান্ডের ভিডিও বিজ্ঞাপন দেখান সরাসরি প্রথম পাতায়',
     defaultImage: '',
   },
   {
     id: 'AD-NOTIFY',
-    name: 'নোটিফিকেশন অ্যাড ১ (৩২০×৫০ অনুপাত)',
+    name: 'নোটিফিকেশন অ্যাড ১ (৩২০×৫০ অনুপাত · ভাসমান)',
     position: 'notification_popup',
+    sectionGroup: 'header_special',
+    sectionBadge: 'নোটিফিকেশন ১',
+    keywords: 'notification 1 notify পপআপ নোটিফিকেশন',
     adType: 'notification',
     defaultText: 'দেশকথন-এ বিজ্ঞাপন ও স্পনসরশিপের মাধ্যমে আপনার ব্র্যান্ড পৌঁছে দিন লক্ষ পাঠকের কাছে!',
     defaultImage: '',
   },
   {
     id: 'AD-NOTIFY-2',
-    name: 'নোটিফিকেশন অ্যাড ২ (৩২০×৫০ অনুপাত)',
+    name: 'নোটিফিকেশন অ্যাড ২ (৩২০×৫০ অনুপাত · ভাসমান)',
     position: 'notification_popup_2',
+    sectionGroup: 'header_special',
+    sectionBadge: 'নোটিফিকেশন ২',
+    keywords: 'notification 2 notify পপআপ নোটিফিকেশন',
     adType: 'notification',
     defaultText: 'সর্বশেষ ব্রেকিং আপডেট ও বিশেষ কর্পোরেট বিজ্ঞাপনের জন্য দেশকথনের সাথে যুক্ত থাকুন!',
     defaultImage: '',
   },
-  { id: 'AD-01', name: 'হেডার: লোগোর পাশের ব্যানার (Next to Logo)', position: 'header_top' },
-  { id: 'AD-02', name: 'ব্রেকিং নিউজের নিচের ব্যানার (Below Breaking News)', position: 'nav_bottom' },
-  { id: 'AD-SINGLE-TOP', name: 'একক সংবাদ: ব্রেকিং নিউজের নিচে', position: 'single_below_breaking' },
-  { id: 'AD-SINGLE-TITLE', name: 'একক সংবাদ: শিরোনামের নিচে', position: 'single_below_title' },
-  { id: 'AD-10', name: 'একক সংবাদ: ইন-আর্টিকেল (প্রতি অনুচ্ছেদ/কলাম পর)', position: 'in_article' },
-  { id: 'AD-23', name: 'স্টিকি সাইডবার বিজ্ঞাপন ১ (Sticky Sidebar Ad 1)', position: 'article_sidebar_3' },
-  { id: 'AD-21', name: 'স্টিকি সাইডবার বিজ্ঞাপন ২ (Sticky Sidebar Ad 2)', position: 'article_sidebar_bottom' },
-  { id: 'AD-15', name: 'একক সংবাদ: সম্পর্কিত সংবাদের উপরে', position: 'above_related' },
-  { id: 'AD-16', name: 'একক সংবাদ: সম্পর্কিত সংবাদের নিচে', position: 'after_related' },
-  { id: 'AD-17', name: 'একক সংবাদ: পাঠকের মন্তব্যের নিচে', position: 'article_after_comments' },
-  { id: 'AD-CAT-TOP', name: 'বিভাগীয় পাতা: বিভাগের শিরোনামের নিচে', position: 'category_top' },
-  { id: 'AD-CAT-ROW', name: 'বিভাগীয় পাতা: প্রতি ২ সারি পর', position: 'category_every_2_rows' },
-  { id: 'AD-LATEST-TOP', name: 'সর্বশেষ পাতা: ব্রেকিং নিউজের নিচে', position: 'latest_below_breaking' },
-  { id: 'AD-LATEST-ROW', name: 'সর্বশেষ পাতা: প্রতি ২ সারি পর', position: 'latest_every_2_rows' },
-  { id: 'AD-FOOTER-MID', name: 'ফুটার: লোগো বিবরণ ও বটম মেনুর মাঝে', position: 'footer_between' },
-  { id: 'AD-08', name: 'হোমপেজ ফুটার টপ ব্যানার', position: 'home_bottom' },
-  { id: 'AD-STICKY', name: 'বটম স্টিকি ফ্লোটিং ব্যানার', position: 'sticky_bottom' },
+  {
+    id: 'AD-01',
+    name: 'হেডার: লোগোর পাশের ব্যানার (Next to Logo · ৭২৮×৯০)',
+    position: 'header_top',
+    sectionGroup: 'header_special',
+    sectionBadge: 'হেডার · লোগোর পাশে',
+    keywords: 'header logo masthead লোগো হেডার শীর্ষ',
+  },
+  {
+    id: 'AD-02',
+    name: 'ব্রেকিং নিউজের নিচের ব্যানার (সব পাতা · Below Breaking News)',
+    position: 'nav_bottom',
+    sectionGroup: 'header_special',
+    sectionBadge: 'ব্রেকিং নিউজের নিচে',
+    keywords: 'breaking news ticker ব্রেকিং নিউজের নিচে',
+  },
+  {
+    id: 'AD-18',
+    name: 'হোমপেজ: বাংলাদেশ ও জাতীয় সেকশনের আগের ব্যানার (Bangladesh & National)',
+    position: 'home_bangladesh',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · বাংলাদেশ ও জাতীয়',
+    keywords: 'bangladesh বাংলাদেশ ও জাতীয় দেশ',
+  },
+  {
+    id: 'AD-03',
+    name: 'হোমপেজ: রাজনীতি সেকশনের আগের ব্যানার (Politics)',
+    position: 'home_politics',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · রাজনীতি',
+    keywords: 'politics রাজনীতি সংসদ নির্বাচন',
+  },
+  {
+    id: 'AD-04',
+    name: 'হোমপেজ: অর্থনীতি ও ব্যবসা সেকশনের আগের ব্যানার (Economy & Business)',
+    position: 'home_economy',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · অর্থনীতি ও ব্যবসা',
+    keywords: 'economy অর্থনীতি ও ব্যবসা ব্যাংকিং',
+  },
+  {
+    id: 'AD-24',
+    name: 'হোমপেজ: জাতীয় সেকশনের আগের ব্যানার (National)',
+    position: 'home_national',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · জাতীয়',
+    keywords: 'national জাতীয় প্রশাসন',
+  },
+  {
+    id: 'AD-05',
+    name: 'হোমপেজ: আন্তর্জাতিক সংবাদ সেকশনের আগের ব্যানার (International)',
+    position: 'home_international',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · আন্তর্জাতিক',
+    keywords: 'international বিশ্ব আন্তর্জাতিক সংবাদ',
+  },
+  {
+    id: 'AD-06',
+    name: 'হোমপেজ: খেলাধুলা সেকশনের আগের ব্যানার (Sports)',
+    position: 'home_sports',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · খেলাধুলা',
+    keywords: 'sports cricket football খেলাধুলা ক্রিকেট',
+  },
+  {
+    id: 'AD-25',
+    name: 'হোমপেজ: ব্যবসা-বাণিজ্য সেকশনের আগের ব্যানার (Business)',
+    position: 'home_business',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · ব্যবসা-বাণিজ্য',
+    keywords: 'business trade ব্যবসা-বাণিজ্য শেয়ারবাজার',
+  },
+  {
+    id: 'AD-07',
+    name: 'হোমপেজ: ফটো গ্যালারি সেকশনের আগের ব্যানার (Photo Gallery)',
+    position: 'home_photo_gallery',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · ফটো গ্যালারি',
+    keywords: 'photo gallery ছবি ফটো গ্যালারি',
+  },
+  {
+    id: 'AD-14',
+    name: 'হোমপেজ: ভিডিও সংবাদ সেকশনের আগের ব্যানার (Video Section)',
+    position: 'home_video',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · ভিডিও সংবাদ',
+    keywords: 'video news ভিডিও সংবাদ',
+  },
+  {
+    id: 'AD-15',
+    name: 'হোমপেজ: তথ্যপ্রযুক্তি ও জীবনযাপন সেকশন + একক সংবাদ সম্পর্কিত খবরের উপরে',
+    position: 'above_related',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · তথ্যপ্রযুক্তি ও সম্পর্কিত',
+    keywords: 'technology science তথ্যপ্রযুক্তি বিজ্ঞান সম্পর্কিত',
+  },
+  {
+    id: 'AD-26',
+    name: 'হোমপেজ: বিনোদন সেকশনের আগের ব্যানার (Entertainment)',
+    position: 'home_entertainment',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · বিনোদন',
+    keywords: 'entertainment cinema বিনোদন সিনেমা নাটক',
+  },
+  {
+    id: 'AD-08',
+    name: 'হোমপেজ: মতামত ও সম্পাদকীয় সেকশন ও হোমপেজ বটম ব্যানার (Opinion & Bottom)',
+    position: 'home_bottom',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · মতামত ও তলদেশ',
+    keywords: 'opinion editorial মতামত ও সম্পাদকীয় কলাম bottom',
+  },
+  {
+    id: 'AD-27',
+    name: 'হোমপেজ: শিক্ষা ও ক্যাম্পাস সেকশনের আগের ব্যানার (Education)',
+    position: 'home_education',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · শিক্ষা ও ক্যাম্পাস',
+    keywords: 'education campus শিক্ষা ও ক্যাম্পাস বৃত্তি',
+  },
+  {
+    id: 'AD-28',
+    name: 'হোমপেজ: জীবনযাপন ও ফ্যাশন সেকশনের আগের ব্যানার (Lifestyle)',
+    position: 'home_lifestyle',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · জীবনযাপন ও ফ্যাশন',
+    keywords: 'lifestyle travel fashion জীবনযাপন ভ্রমণ ফ্যাশন',
+  },
+  {
+    id: 'AD-29',
+    name: 'হোমপেজ: স্বাস্থ্য ও চিকিৎসা সেকশনের আগের ব্যানার (Health)',
+    position: 'home_health',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · স্বাস্থ্য ও চিকিৎসা',
+    keywords: 'health medical স্বাস্থ্য ও চিকিৎসা পুষ্টি',
+  },
+  {
+    id: 'AD-30',
+    name: 'হোমপেজ: অপরাধ ও অনুসন্ধান সেকশনের আগের ব্যানার (Crime)',
+    position: 'home_crime_sec',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · অপরাধ ও অনুসন্ধান',
+    keywords: 'crime investigation অপরাধ ও অনুসন্ধান',
+  },
+  {
+    id: 'AD-CAT-religion',
+    name: 'হোমপেজ: ধর্ম ও জীবন সেকশনের আগের ব্যানার (Religion & Life)',
+    position: 'home_religion',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · ধর্ম ও জীবন',
+    keywords: 'religion life islam ধর্ম ও জীবন ইসলাম সম্প্রীতি',
+  },
+  {
+    id: 'AD-CAT-jobs',
+    name: 'হোমপেজ: চাকরি ও ক্যারিয়ার সেকশনের আগের ব্যানার (Jobs & Career)',
+    position: 'home_jobs',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · চাকরি ও ক্যারিয়ার',
+    keywords: 'jobs career চাকরি ও ক্যারিয়ার নিয়োগ',
+  },
+  {
+    id: 'AD-CAT-special',
+    name: 'হোমপেজ: বিশেষ প্রতিবেদন সেকশনের আগের ব্যানার (Special Report)',
+    position: 'home_special',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · বিশেষ প্রতিবেদন',
+    keywords: 'special report spotlight বিশেষ প্রতিবেদন স্পটলাইট',
+  },
+  {
+    id: 'AD-20',
+    name: 'হোমপেজ: সম্পর্কিত আরও সংবাদ সেকশনের আগের ব্যানার (Closing Broadsheet)',
+    position: 'home_more_news',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · সম্পর্কিত আরও সংবাদ',
+    keywords: 'more related news most read সম্পর্কিত আরও সংবাদ সর্বাধিক পঠিত',
+  },
+  {
+    id: 'AD-19',
+    name: 'হোমপেজ: ফটো ও ভিডিও শোকেস বিকল্প ব্যানার (Media Fallback)',
+    position: 'home_media',
+    sectionGroup: 'homepage_section',
+    sectionBadge: 'হোমপেজ · ফটো ও ভিডিও বিকল্প',
+    keywords: 'photo video media gallery শোকেস',
+  },
+  {
+    id: 'AD-SINGLE-TOP',
+    name: 'একক সংবাদ পাতা: ব্রেকিং নিউজের নিচে (Article Top)',
+    position: 'single_below_breaking',
+    sectionGroup: 'article_page',
+    sectionBadge: 'একক সংবাদ · শীর্ষ',
+    keywords: 'article single top একক সংবাদ শুরু',
+  },
+  {
+    id: 'AD-SINGLE-TITLE',
+    name: 'একক সংবাদ পাতা: সংবাদের শিরোনামের নিচে (Below Article Title)',
+    position: 'single_below_title',
+    sectionGroup: 'article_page',
+    sectionBadge: 'একক সংবাদ · শিরোনামের নিচে',
+    keywords: 'article single title শিরোনামের নিচে',
+  },
+  {
+    id: 'AD-10',
+    name: 'একক সংবাদ পাতা: সংবাদের ভেতরে ইন-আর্টিকেল (প্রতি অনুচ্ছেদ/কলাম পর)',
+    position: 'in_article',
+    sectionGroup: 'article_page',
+    sectionBadge: 'একক সংবাদ · ইন-আর্টিকেল',
+    keywords: 'in article mid paragraph অনুচ্ছেদ সংবাদের ভেতরে',
+  },
+  {
+    id: 'AD-16',
+    name: 'একক সংবাদ পাতা: সম্পর্কিত সংবাদের নিচে (After Related Stories)',
+    position: 'after_related',
+    sectionGroup: 'article_page',
+    sectionBadge: 'একক সংবাদ · সম্পর্কিত খবরের নিচে',
+    keywords: 'after related article সম্পর্কিত সংবাদের নিচে',
+  },
+  {
+    id: 'AD-17',
+    name: 'একক সংবাদ পাতা: পাঠকের মন্তব্যের নিচে (Below Reader Comments)',
+    position: 'article_after_comments',
+    sectionGroup: 'article_page',
+    sectionBadge: 'একক সংবাদ · মন্তব্যের নিচে',
+    keywords: 'comments article মন্তব্য কমেন্ট',
+  },
+  {
+    id: 'AD-11',
+    name: 'একক সংবাদ পাতা: সাইডবার ১ শীর্ষ ব্যানার (Sidebar 1 · ৩০০×২৫০)',
+    position: 'article_sidebar',
+    sectionGroup: 'sidebar',
+    sectionBadge: 'সাইডবার ১ (৩০০×২৫০)',
+    keywords: 'sidebar 1 article সাইডবার ১',
+  },
+  {
+    id: 'AD-22',
+    name: 'একক সংবাদ পাতা: সাইডবার ২ মধ্যবর্তী ব্যানার (Sidebar 2 · ৩০০×২৫০)',
+    position: 'article_sidebar_mid',
+    sectionGroup: 'sidebar',
+    sectionBadge: 'সাইডবার ২ (৩০০×২৫০)',
+    keywords: 'sidebar 2 mid সাইডবার ২',
+  },
+  {
+    id: 'AD-23',
+    name: 'একক সংবাদ পাতা: স্টিকি সাইডবার ৩ ব্যানার (Sticky Sidebar 3 · ৩০০×২৫০)',
+    position: 'article_sidebar_3',
+    sectionGroup: 'sidebar',
+    sectionBadge: 'স্টিকি সাইডবার ৩ (৩০০×২৫০)',
+    keywords: 'sticky sidebar 3 স্টিকি সাইডবার ৩',
+  },
+  {
+    id: 'AD-21',
+    name: 'একক সংবাদ পাতা: স্টিকি সাইডবার ৪ নিচের ব্যানার (Sticky Sidebar 4 · ৩০০×২৫০)',
+    position: 'article_sidebar_bottom',
+    sectionGroup: 'sidebar',
+    sectionBadge: 'স্টিকি সাইডবার ৪ (৩০০×২৫০)',
+    keywords: 'sticky sidebar 4 bottom স্টিকি সাইডবার ৪',
+  },
+  {
+    id: 'AD-CAT-TOP',
+    name: 'বিভাগীয় পাতা: বিভাগের শিরোনামের নিচে (Category Page Top)',
+    position: 'category_top',
+    sectionGroup: 'category_latest',
+    sectionBadge: 'বিভাগীয় পাতা · শীর্ষ',
+    keywords: 'category page top বিভাগীয় পাতা',
+  },
+  {
+    id: 'AD-CAT-ROW',
+    name: 'বিভাগীয় পাতা: প্রতি ২ সারি পর (Category Every 2 Rows)',
+    position: 'category_every_2_rows',
+    sectionGroup: 'category_latest',
+    sectionBadge: 'বিভাগীয় পাতা · প্রতি ২ সারি পর',
+    keywords: 'category row বিভাগীয় সারি',
+  },
+  {
+    id: 'AD-LATEST-TOP',
+    name: 'সর্বশেষ পাতা: শিরোনামের নিচে (Latest Page Top)',
+    position: 'latest_below_breaking',
+    sectionGroup: 'category_latest',
+    sectionBadge: 'সর্বশেষ পাতা · শীর্ষ',
+    keywords: 'latest page top সর্বশেষ পাতা',
+  },
+  {
+    id: 'AD-LATEST-ROW',
+    name: 'সর্বশেষ পাতা: প্রতি ২ সারি পর (Latest Every 2 Rows)',
+    position: 'latest_every_2_rows',
+    sectionGroup: 'category_latest',
+    sectionBadge: 'সর্বশেষ পাতা · প্রতি ২ সারি পর',
+    keywords: 'latest row সর্বশেষ সারি',
+  },
+  {
+    id: 'AD-FOOTER-MID',
+    name: 'ফুটার: লোগো বিবরণ ও বটম মেনুর মাঝে (Footer Middle)',
+    position: 'footer_between',
+    sectionGroup: 'footer_sticky',
+    sectionBadge: 'ফুটার · মাঝামাঝি',
+    keywords: 'footer middle ফুটার লোগো',
+  },
+  {
+    id: 'AD-STICKY',
+    name: 'বটম স্টিকি ফ্লোটিং ব্যানার (সকল পাতার নিচে · Sticky Bottom)',
+    position: 'sticky_bottom',
+    sectionGroup: 'footer_sticky',
+    sectionBadge: 'সকল পাতার নিচে · স্টিকি',
+    keywords: 'sticky bottom floating স্টিকি ফ্লোটিং তলদেশ',
+  },
 ];
+
+const LEGACY_UNUSED_AD_IDS = new Set(['AD-09', 'AD-12', 'AD-13']);
+
+const PRESET_SLOT_MAP = new Map<string, PresetAdSlotDef>(PRESET_SLOTS.map((p) => [p.id, p]));
 
 export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: AdminPanelProps) {
   const {
@@ -138,12 +464,15 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
     authError,
     articles,
     adSlots,
+    affiliateLinks,
     settings,
     signInWithGoogle,
     signOutUser,
     saveAdminArticle,
     deleteAdminArticle,
     saveAdminAdSlot,
+    saveAdminAffiliateLink,
+    deleteAdminAffiliateLink,
     saveAdminSettings,
     fetchAllUsers,
     fetchAllComments,
@@ -188,11 +517,27 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
   const [usersList, setUsersList] = useState<UserAccount[]>([]);
   const [commentsList, setCommentsList] = useState<CommentItem[]>([]);
   const [adSearch, setAdSearch] = useState('');
+  const [adSectionFilter, setAdSectionFilter] = useState<string>('all');
   const [adNetworkFilter, setAdNetworkFilter] = useState<'all' | AdNetworkId>('all');
   const [newAdId, setNewAdId] = useState('');
   const [newAdName, setNewAdName] = useState('');
   const [newAdPosition, setNewAdPosition] = useState('custom_slot');
   const [newAdNetwork, setNewAdNetwork] = useState<AdNetworkId>('custom');
+
+  // Affiliate Links state
+  const [editingAffId, setEditingAffId] = useState<string | null>(null);
+  const [affTitle, setAffTitle] = useState('');
+  const [affPlatform, setAffPlatform] = useState('');
+  const [affUrl, setAffUrl] = useState('');
+  const [affImageUrl, setAffImageUrl] = useState('');
+  const [affBadgeText, setAffBadgeText] = useState('');
+  const [affPriceText, setAffPriceText] = useState('');
+  const [affCtaText, setAffCtaText] = useState('অফারটি দেখুন');
+  const [affCategories, setAffCategories] = useState<string[]>(['all']);
+  const [affKeywordsInput, setAffKeywordsInput] = useState('');
+  const [affPriority, setAffPriority] = useState(1);
+  const [affIsActive, setAffIsActive] = useState(true);
+  const [affFilterCategory, setAffFilterCategory] = useState<string>('all');
 
   // News list filters & pagination
   const [newsSearch, setNewsSearch] = useState('');
@@ -363,6 +708,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
       { id: 'categories', label: 'বিভাগ ও উপ-বিভাগ', icon: FolderTree },
       { id: 'news-cards', label: 'নিউজ কার্ড জেনারেটর', icon: ImageIcon, highlight: true },
       { id: 'advertisements', label: 'বিজ্ঞাপন ব্যবস্থাপনা', icon: Megaphone, badge: 'সব বিজ্ঞাপন' },
+      { id: 'affiliate-links', label: 'অ্যাফিলিয়েট লিংক', icon: ShoppingBag, badge: 'অফার ও আয়' },
       { id: 'media', label: 'মিডিয়া লাইব্রেরি', icon: ImageIcon },
       { id: 'homepage-builder', label: 'হোমপেজ লেআউট', icon: LayoutGrid },
       { id: 'comments', label: 'পাঠকের মন্তব্য', icon: MessageSquare },
@@ -375,34 +721,81 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
     []
   );
 
+  const orderedHomepageSections = useMemo(
+    () => buildOrderedSections(INITIAL_HOMEPAGE_SECTIONS, categories),
+    [categories]
+  );
+
   const mergedAds = useMemo<AdSlot[]>(() => {
     const byId = new Map<string, AdSlot>();
     PRESET_SLOTS.forEach((p, idx) => {
       const existing = adSlots.find((s) => s.id === p.id);
       byId.set(
         p.id,
-        existing || {
-          id: p.id,
-          name: p.name,
-          position: p.position,
-          isEnabled: true,
-          adType: p.adType || 'banner',
-          adNetwork: 'custom',
-          priority: idx + 1,
-          adText: p.defaultText || `${p.name} · দেশকথন ডিজিটাল বিজ্ঞাপন`,
-          imageUrl:
-            p.defaultImage || '/src/assets/images/business_chattogram_port_1795069583082.jpg',
-          targetUrl: '#contact',
-        }
+        existing
+          ? {
+              adNetwork: 'custom',
+              ...existing,
+              name: p.name,
+              position: p.position,
+            }
+          : {
+              id: p.id,
+              name: p.name,
+              position: p.position,
+              isEnabled: true,
+              adType: p.adType || 'banner',
+              adNetwork: 'custom',
+              priority: idx + 1,
+              adText: p.defaultText || `${p.name} · দেশকথন ডিজিটাল বিজ্ঞাপন`,
+              imageUrl:
+                p.defaultImage || '/src/assets/images/business_chattogram_port_1795069583082.jpg',
+              targetUrl: '#contact',
+            }
       );
     });
+
+    // Ensure every active category/homepage section's adSlotId is always manageable in Admin Panel
+    orderedHomepageSections.forEach((sec) => {
+      if (!sec.adSlotId || sec.adEnabled === false || byId.has(sec.adSlotId)) return;
+      const existing = adSlots.find((s) => s.id === sec.adSlotId);
+      const canonicalName = `হোমপেজ: ${sec.title} সেকশনের আগের ব্যানার`;
+      byId.set(
+        sec.adSlotId,
+        existing
+          ? {
+              adNetwork: 'custom',
+              ...existing,
+              name: canonicalName,
+            }
+          : {
+              id: sec.adSlotId,
+              name: canonicalName,
+              position: `home_${sec.categoryId || sec.id}`,
+              isEnabled: true,
+              adType: 'banner',
+              adNetwork: 'custom',
+              priority: byId.size + 1,
+              adText: `${sec.title} · দেশকথন বিজ্ঞাপন`,
+              imageUrl: '/src/assets/images/business_chattogram_port_1795069583082.jpg',
+              targetUrl: '#contact',
+            }
+      );
+    });
+
     adSlots.forEach((s) => {
-      if (!byId.has(s.id)) {
-        byId.set(s.id, { adNetwork: 'custom', ...s });
+      if (byId.has(s.id)) return;
+      if (
+        LEGACY_UNUSED_AD_IDS.has(s.id) &&
+        (!s.adNetwork || s.adNetwork === 'custom') &&
+        !s.desktopCode?.trim()
+      ) {
+        return;
       }
+      byId.set(s.id, { adNetwork: 'custom', ...s });
     });
     return Array.from(byId.values());
-  }, [adSlots]);
+  }, [adSlots, orderedHomepageSections]);
 
   // Real-time Analytics Aggregation across Today, This Week, This Month, This Year, Last Year
   const analyticsSummary = useMemo(() => {
@@ -1015,6 +1408,139 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
         telegramUrl,
       });
       showNotice('সাইট সেটিংস ও সোশ্যাল প্রোফাইল লিংক সফলভাবে Firebase-এ সংরক্ষিত হয়েছে।');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resetAffiliateForm = () => {
+    setEditingAffId(null);
+    setAffTitle('');
+    setAffPlatform('');
+    setAffUrl('');
+    setAffImageUrl('');
+    setAffBadgeText('');
+    setAffPriceText('');
+    setAffCtaText('অফারটি দেখুন');
+    setAffCategories(['all']);
+    setAffKeywordsInput('');
+    setAffPriority(Math.max(1, affiliateLinks.length + 1));
+    setAffIsActive(true);
+  };
+
+  const loadAffiliateIntoForm = (item: AffiliateProduct) => {
+    setEditingAffId(item.id);
+    setAffTitle(item.title || '');
+    setAffPlatform(item.platform || '');
+    setAffUrl(item.productUrl || '');
+    setAffImageUrl(item.imageUrl || '');
+    setAffBadgeText(item.badgeText || '');
+    setAffPriceText(item.priceText || '');
+    setAffCtaText(item.ctaText || 'অফারটি দেখুন');
+    setAffCategories(
+      Array.isArray(item.targetCategories) && item.targetCategories.length > 0
+        ? item.targetCategories
+        : ['all']
+    );
+    setAffKeywordsInput(Array.isArray(item.keywords) ? item.keywords.join(', ') : '');
+    setAffPriority(Number(item.priority ?? 1));
+    setAffIsActive(item.isActive !== false);
+  };
+
+  const toggleAffFormCategory = (catId: string) => {
+    setAffCategories((prev) => {
+      if (catId === 'all') {
+        return prev.includes('all') ? [] : ['all'];
+      }
+      const withoutAll = prev.filter((id) => id !== 'all');
+      if (withoutAll.includes(catId)) {
+        return withoutAll.filter((id) => id !== catId);
+      }
+      return [...withoutAll, catId];
+    });
+  };
+
+  const handleSaveAffiliate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!affTitle.trim() || !affPlatform.trim() || !affUrl.trim()) {
+      showNotice('শিরোনাম, ওয়েবসাইটের নাম ও অ্যাফিলিয়েট লিংক দিন।');
+      return;
+    }
+    setBusy(true);
+    try {
+      const existingClicks = editingAffId
+        ? Number(affiliateLinks.find((a) => a.id === editingAffId)?.clicksCount || 0)
+        : 0;
+      const parsedKeywords = affKeywordsInput
+        .split(',')
+        .map((k) => k.trim())
+        .filter(Boolean)
+        .slice(0, 25);
+      const saved = await saveAdminAffiliateLink({
+        id: editingAffId || undefined,
+        title: affTitle.trim(),
+        platform: affPlatform.trim(),
+        productUrl: affUrl.trim(),
+        imageUrl: affImageUrl.trim() || undefined,
+        badgeText: affBadgeText.trim() || undefined,
+        priceText: affPriceText.trim() || undefined,
+        ctaText: affCtaText.trim() || 'অফারটি দেখুন',
+        targetCategories: affCategories.length > 0 ? affCategories : ['all'],
+        keywords: parsedKeywords,
+        isActive: affIsActive,
+        priority: Math.max(1, Number(affPriority) || 1),
+        clicksCount: existingClicks,
+      });
+      resetAffiliateForm();
+      showNotice(`"${saved.title}" অ্যাফিলিয়েট লিংক Firebase-এ সংরক্ষিত হয়েছে।`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleGlobalAffiliates = async () => {
+    setBusy(true);
+    try {
+      const nextState = settings.affiliatesEnabled === false;
+      await saveAdminSettings({ affiliatesEnabled: nextState });
+      showNotice(
+        nextState
+          ? 'সব সংবাদের ভেতরে অ্যাফিলিয়েট অফার প্রদর্শন চালু করা হয়েছে।'
+          : 'সব সংবাদের ভেতরে অ্যাফিলিয়েট অফার প্রদর্শন বন্ধ করা হয়েছে।'
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleAffiliateItem = async (item: AffiliateProduct) => {
+    setBusy(true);
+    try {
+      await saveAdminAffiliateLink({
+        ...item,
+        isActive: !item.isActive,
+      });
+      showNotice(
+        !item.isActive
+          ? `"${item.platform}" অফারটি সক্রিয় করা হয়েছে।`
+          : `"${item.platform}" অফারটি সাময়িক বন্ধ করা হয়েছে।`
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteAffiliateItem = async (item: AffiliateProduct) => {
+    if (!window.confirm(`আপনি কি নিশ্চিত "${item.title}" অ্যাফিলিয়েট লিংকটি মুছে ফেলতে চান?`)) {
+      return;
+    }
+    setBusy(true);
+    try {
+      await deleteAdminAffiliateLink(item.id);
+      if (editingAffId === item.id) {
+        resetAffiliateForm();
+      }
+      showNotice('অ্যাফিলিয়েট লিংকটি স্থায়ীভাবে মুছে ফেলা হয়েছে।');
     } finally {
       setBusy(false);
     }
@@ -2405,16 +2931,47 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
 
           {/* 8. Advertisements Manager */}
           {activeTab === 'advertisements' && (() => {
+            const getSlotGroup = (slot: AdSlot): AdSectionGroup => {
+              const preset = PRESET_SLOT_MAP.get(slot.id);
+              if (preset) return preset.sectionGroup;
+              if (slot.position.startsWith('home_') || slot.id.startsWith('AD-CAT-')) {
+                return 'homepage_section';
+              }
+              if (slot.position.includes('sidebar')) return 'sidebar';
+              if (slot.position.includes('article') || slot.position.includes('single')) {
+                return 'article_page';
+              }
+              if (slot.position.includes('category') || slot.position.includes('latest')) {
+                return 'category_latest';
+              }
+              if (slot.position.includes('footer') || slot.position.includes('sticky')) {
+                return 'footer_sticky';
+              }
+              return 'homepage_section';
+            };
+
             const filteredSlots = mergedAds.filter((slot) => {
               const slotNetwork: AdNetworkId = slot.adNetwork || 'custom';
               const matchNet = adNetworkFilter === 'all' || slotNetwork === adNetworkFilter;
+
+              let matchSection = true;
+              if (adSectionFilter.startsWith('slot:')) {
+                matchSection = slot.id === adSectionFilter.slice(5);
+              } else if (adSectionFilter.startsWith('group:')) {
+                matchSection = getSlotGroup(slot) === adSectionFilter.slice(6);
+              }
+
+              const preset = PRESET_SLOT_MAP.get(slot.id);
               const q = adSearch.trim().toLowerCase();
               const matchQuery =
                 !q ||
                 slot.id.toLowerCase().includes(q) ||
                 slot.name.toLowerCase().includes(q) ||
-                slot.position.toLowerCase().includes(q);
-              return matchNet && matchQuery;
+                slot.position.toLowerCase().includes(q) ||
+                (slot.adText || '').toLowerCase().includes(q) ||
+                (preset?.sectionBadge || '').toLowerCase().includes(q) ||
+                (preset?.keywords || '').toLowerCase().includes(q);
+              return matchNet && matchSection && matchQuery;
             });
 
             return (
@@ -2463,27 +3020,74 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 pt-2 border-t border-stone-100 dark:border-stone-800">
-                    <div className="lg:col-span-4 relative">
-                      <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-2.5" />
-                      <input
-                        type="text"
-                        value={adSearch}
-                        onChange={(e) => setAdSearch(e.target.value)}
-                        placeholder="স্লট আইডি বা নাম দিয়ে খুঁজুন (যেমন AD-01, sidebar)..."
-                        className="w-full pl-8 pr-3 py-1.5 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded text-xs"
-                      />
+                  {/* Section Selector & Search Row */}
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-2 border-t border-stone-100 dark:border-stone-800">
+                    <div className="md:col-span-6">
+                      <select
+                        value={adSectionFilter}
+                        onChange={(e) => setAdSectionFilter(e.target.value)}
+                        aria-label="সেকশন অনুযায়ী বিজ্ঞাপন নির্বাচন করুন"
+                        className="w-full px-2.5 py-2 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded text-xs font-semibold text-stone-900 dark:text-stone-100"
+                      >
+                        <option value="all">
+                          সব ওয়েবসাইট সেকশন ও বিজ্ঞাপন ({toBn(mergedAds.length)}টি)
+                        </option>
+                        <optgroup label="সেকশন গ্রুপ অনুযায়ী ফিল্টার">
+                          <option value="group:homepage_section">হোমপেজের সব সেকশনের বিজ্ঞাপন</option>
+                          <option value="group:header_special">হেডার, ব্রেকিং, ভিডিও ও নোটিফিকেশন</option>
+                          <option value="group:article_page">একক সংবাদ (বিস্তারিত পাতা)</option>
+                          <option value="group:sidebar">সাইডবার বিজ্ঞাপন (৩০০×২৫০)</option>
+                          <option value="group:category_latest">বিভাগীয় ও সর্বশেষ পাতা</option>
+                          <option value="group:footer_sticky">ফুটার ও স্টিকি ব্যানার</option>
+                        </optgroup>
+                        <optgroup label="নির্দিষ্ট সেকশন / বিজ্ঞাপন নির্বাচন করুন">
+                          {mergedAds.map((slot) => (
+                            <option key={`opt-${slot.id}`} value={`slot:${slot.id}`}>
+                              {slot.name} [{slot.id}]
+                            </option>
+                          ))}
+                        </optgroup>
+                      </select>
                     </div>
+                    <div className="md:col-span-6 relative flex items-center gap-2">
+                      <div className="relative flex-1">
+                        <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-2.5" />
+                        <input
+                          type="text"
+                          value={adSearch}
+                          onChange={(e) => setAdSearch(e.target.value)}
+                          placeholder="সেকশন লিখে খুঁজুন (যেমন: ধর্ম ও জীবন, চাকরি, বিশেষ প্রতিবেদন, সাইডবার)..."
+                          className="w-full pl-8 pr-3 py-2 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded text-xs"
+                        />
+                      </div>
+                      {(adSectionFilter !== 'all' || adSearch.trim() || adNetworkFilter !== 'all') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAdSectionFilter('all');
+                            setAdSearch('');
+                            setAdNetworkFilter('all');
+                          }}
+                          className="px-2.5 py-2 rounded bg-stone-200 dark:bg-stone-800 hover:bg-rose-800 hover:text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                        >
+                          রিসেট
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Create Custom Ad Slot Row */}
+                  <div className="pt-2 border-t border-stone-100 dark:border-stone-800">
                     <form
                       onSubmit={(e) => void handleCreateNewAdSlot(e)}
-                      className="lg:col-span-8 flex flex-wrap items-center gap-2"
+                      className="flex flex-wrap items-center gap-2"
                     >
                       <input
                         type="text"
                         maxLength={40}
                         value={newAdId}
                         onChange={(e) => setNewAdId(e.target.value)}
-                        placeholder="নতুন স্লট ID (যেমন AD-26)"
+                        placeholder="নতুন স্লট ID (যেমন AD-31)"
                         className="w-36 px-2.5 py-1.5 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded text-xs font-mono"
                       />
                       <input
@@ -2524,16 +3128,415 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {filteredSlots.map((slot) => (
-                    <AdSlotEditorCard
-                      key={slot.id}
-                      slot={slot}
-                      busy={busy}
-                      onToggle={() => void handleToggleAd(slot)}
-                      onSave={(patch) => void handleSaveAdSlot(slot, patch)}
-                    />
-                  ))}
+                {filteredSlots.length === 0 ? (
+                  <div className="p-8 text-center bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xs text-xs text-stone-500">
+                    কোনো মিল পাওয়া যায়নি। অন্য সেকশন বা কীওয়ার্ড দিয়ে খুঁজুন।
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {filteredSlots.map((slot) => (
+                      <AdSlotEditorCard
+                        key={slot.id}
+                        slot={slot}
+                        sectionBadge={PRESET_SLOT_MAP.get(slot.id)?.sectionBadge}
+                        busy={busy}
+                        onToggle={() => void handleToggleAd(slot)}
+                        onSave={(patch) => void handleSaveAdSlot(slot, patch)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* 8B. Affiliate Links & Category Offers Management */}
+          {activeTab === 'affiliate-links' && (() => {
+            const globalAffEnabled = settings.affiliatesEnabled !== false;
+            const visibleAffiliateLinks = affiliateLinks.filter((item) => {
+              if (affFilterCategory === 'all') return true;
+              return (
+                item.targetCategories?.includes(affFilterCategory) ||
+                item.targetCategories?.includes('all') ||
+                !item.targetCategories?.length
+              );
+            });
+
+            return (
+              <div className="space-y-5 w-full">
+                {/* Header & Master On/Off Toggle */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-200 dark:border-stone-800 pb-4">
+                  <div>
+                    <h1 className="text-2xl font-bold font-serif text-stone-900 dark:text-stone-100">
+                      সংবাদের ভেতরের অ্যাফিলিয়েট লিংক ও অফার ব্যবস্থাপনা
+                    </h1>
+                    <p className="text-xs text-stone-500 mt-0.5">
+                      যেকোনো ওয়েবসাইটের অ্যাফিলিয়েট লিংক যুক্ত করুন, বিভাগ অনুযায়ী সেট করুন এবং চাইলে এক ক্লিকেই দেখানো চালু বা বন্ধ রাখুন।
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleToggleGlobalAffiliates()}
+                    className={`px-4 py-2.5 rounded font-bold text-xs flex items-center gap-2 shrink-0 cursor-pointer shadow-xs transition-colors ${
+                      globalAffEnabled
+                        ? 'bg-emerald-700 hover:bg-emerald-600 text-white'
+                        : 'bg-rose-800 hover:bg-rose-700 text-white'
+                    }`}
+                  >
+                    <ShoppingBag className="w-4 h-4" />
+                    <span>
+                      {globalAffEnabled
+                        ? 'সাইটে অ্যাফিলিয়েট চালু আছে (বন্ধ করতে ক্লিক করুন)'
+                        : 'সাইটে অ্যাফিলিয়েট বন্ধ আছে (চালু করতে ক্লিক করুন)'}
+                    </span>
+                  </button>
+                </div>
+
+                {!globalAffEnabled && (
+                  <div className="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-xs text-xs text-amber-900 dark:text-amber-200 font-semibold">
+                    বর্তমানে পুরো ওয়েবসাইটে সংবাদের ভেতরের অ্যাফিলিয়েট বক্সটি বন্ধ (Hide) অবস্থায় আছে। উপরে ক্লিক করলে আবার সব সক্রিয় বিভাগের সংবাদে দেখাবে।
+                  </div>
+                )}
+
+                {/* Add / Edit Affiliate Link Form */}
+                <form
+                  onSubmit={(e) => void handleSaveAffiliate(e)}
+                  className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 p-5 rounded-xs space-y-4 text-xs"
+                >
+                  <div className="flex items-center justify-between border-b border-stone-200 dark:border-stone-800 pb-2.5">
+                    <h2 className="text-base font-bold font-serif text-stone-900 dark:text-stone-100 flex items-center gap-2">
+                      <Plus className="w-4 h-4 text-rose-800" />
+                      <span>
+                        {editingAffId
+                          ? 'অ্যাফিলিয়েট লিংক সম্পাদনা করুন'
+                          : 'নতুন অ্যাফিলিয়েট লিংক ও অফার যোগ করুন'}
+                      </span>
+                    </h2>
+                    {editingAffId && (
+                      <button
+                        type="button"
+                        onClick={resetAffiliateForm}
+                        className="px-2.5 py-1 rounded bg-stone-200 dark:bg-stone-800 hover:bg-rose-800 hover:text-white font-semibold cursor-pointer"
+                      >
+                        নতুন ফর্ম খুলুন
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div className="space-y-1 lg:col-span-2">
+                      <label className="font-bold block">অফার / প্রোডাক্ট শিরোনাম *</label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={240}
+                        value={affTitle}
+                        onChange={(e) => setAffTitle(e.target.value)}
+                        placeholder="যেমন: দারাজ মেগা অফার — পছন্দের পণ্যে ৫০% পর্যন্ত ছাড়!"
+                        className="w-full px-3 py-2 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="font-bold block">ওয়েবসাইট / ব্র্যান্ডের নাম *</label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={100}
+                        value={affPlatform}
+                        onChange={(e) => setAffPlatform(e.target.value)}
+                        placeholder="যেমন: Daraz / Amazon / Rokomari / MyShop"
+                        className="w-full px-3 py-2 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded"
+                      />
+                    </div>
+                    <div className="space-y-1 lg:col-span-2">
+                      <label className="font-bold block">যেকোনো ওয়েবসাইটের অ্যাফিলিয়েট লিংক URL *</label>
+                      <input
+                        type="url"
+                        required
+                        maxLength={800}
+                        value={affUrl}
+                        onChange={(e) => setAffUrl(e.target.value)}
+                        placeholder="https://..."
+                        className="w-full px-3 py-2 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded font-mono"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="font-bold block">বাটনের লেখা (CTA)</label>
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={affCtaText}
+                        onChange={(e) => setAffCtaText(e.target.value)}
+                        placeholder="যেমন: অফারটি দেখুন / এখনই কিনুন"
+                        className="w-full px-3 py-2 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="font-bold block">ছাড় / ব্যাজ লেখা</label>
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={affBadgeText}
+                        onChange={(e) => setAffBadgeText(e.target.value)}
+                        placeholder="যেমন: ৫০% ছাড় / স্পেশাল ডিল"
+                        className="w-full px-3 py-2 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="font-bold block">মূল্য বা অফার নোট</label>
+                      <input
+                        type="text"
+                        maxLength={120}
+                        value={affPriceText}
+                        onChange={(e) => setAffPriceText(e.target.value)}
+                        placeholder="যেমন: সেরা মূল্য গ্যারান্টি / ৳ ১,২০০"
+                        className="w-full px-3 py-2 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="font-bold block">ছবির URL (ঐচ্ছিক)</label>
+                      <input
+                        type="text"
+                        maxLength={800}
+                        value={affImageUrl}
+                        onChange={(e) => setAffImageUrl(e.target.value)}
+                        placeholder="https://... অথবা খালি রাখুন"
+                        className="w-full px-3 py-2 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded"
+                      />
+                    </div>
+                    <div className="space-y-1 lg:col-span-2">
+                      <label className="font-bold block">
+                        কীওয়ার্ড (কমা দিয়ে আলাদা করুন — ঐচ্ছিক, সংবাদের শিরোনামে মিললে দেখাবে)
+                      </label>
+                      <input
+                        type="text"
+                        value={affKeywordsInput}
+                        onChange={(e) => setAffKeywordsInput(e.target.value)}
+                        placeholder="স্মার্টফোন, ল্যাপটপ, বই, চাকরি, অফার"
+                        className="w-full px-3 py-2 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="font-bold block">প্রাধান্য নম্বর (কম সংখ্যা আগে দেখাবে)</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={999}
+                        value={affPriority}
+                        onChange={(e) => setAffPriority(Number(e.target.value) || 1)}
+                        className="w-full px-3 py-2 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Category Assignment Checkboxes */}
+                  <div className="space-y-2 pt-2 border-t border-stone-200 dark:border-stone-800">
+                    <label className="font-bold block text-stone-800 dark:text-stone-200">
+                      কোন কোন বিভাগের (Category) পোস্টে এই অ্যাফিলিয়েট লিংক দেখাবে?
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      <label
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded border cursor-pointer font-semibold ${
+                          affCategories.includes('all')
+                            ? 'bg-rose-900 text-white border-rose-900'
+                            : 'bg-stone-50 dark:bg-stone-800 border-stone-300 dark:border-stone-700'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={affCategories.includes('all')}
+                          onChange={() => toggleAffFormCategory('all')}
+                          className="accent-rose-800"
+                        />
+                        <span>সব বিভাগ (All Categories)</span>
+                      </label>
+                      {categories.map((cat) => {
+                        const checked = affCategories.includes(cat.id);
+                        return (
+                          <label
+                            key={cat.id}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded border cursor-pointer font-medium ${
+                              checked
+                                ? 'bg-emerald-800 text-white border-emerald-800'
+                                : 'bg-stone-50 dark:bg-stone-800 border-stone-300 dark:border-stone-700'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleAffFormCategory(cat.id)}
+                              className="accent-emerald-700"
+                            />
+                            <span>{cat.name}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                    <label className="inline-flex items-center gap-2 font-bold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={affIsActive}
+                        onChange={(e) => setAffIsActive(e.target.checked)}
+                        className="w-4 h-4 accent-rose-800"
+                      />
+                      <span>এই অ্যাফিলিয়েট অফারটি সংবাদের ভেতরে দেখানো হবে (সক্রিয়)</span>
+                    </label>
+                    <div className="flex items-center gap-2">
+                      {editingAffId && (
+                        <button
+                          type="button"
+                          onClick={resetAffiliateForm}
+                          className="px-4 py-2 rounded bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-bold cursor-pointer"
+                        >
+                          বাতিল
+                        </button>
+                      )}
+                      <button
+                        type="submit"
+                        disabled={busy}
+                        className="px-5 py-2.5 bg-rose-900 hover:bg-rose-800 text-white font-bold rounded flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Save className="w-4 h-4" />
+                        <span>{editingAffId ? 'আপডেট সংরক্ষণ করুন' : 'নতুন অ্যাফিলিয়েট সেভ করুন'}</span>
+                      </button>
+                    </div>
+                  </div>
+                </form>
+
+                {/* Category Filter & Saved Affiliate Offers List */}
+                <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 p-5 rounded-xs space-y-4 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 dark:border-stone-800 pb-3">
+                    <h2 className="text-base font-bold font-serif text-stone-900 dark:text-stone-100">
+                      সংরক্ষিত অ্যাফিলিয়েট লিংকসমূহ ({toBn(visibleAffiliateLinks.length)}টি)
+                    </h2>
+                    <select
+                      value={affFilterCategory}
+                      onChange={(e) => setAffFilterCategory(e.target.value)}
+                      className="px-3 py-1.5 bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded font-semibold"
+                    >
+                      <option value="all">সব বিভাগ অনুযায়ী দেখুন</option>
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {visibleAffiliateLinks.length === 0 ? (
+                    <p className="text-center text-stone-500 py-8">
+                      এই বিভাগে কোনো অ্যাফিলিয়েট লিংক পাওয়া যায়নি। উপরের ফর্ম থেকে নতুন লিংক যোগ করুন।
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      {visibleAffiliateLinks.map((item) => {
+                        const targetLabels =
+                          !item.targetCategories ||
+                          item.targetCategories.length === 0 ||
+                          item.targetCategories.includes('all')
+                            ? ['সব বিভাগ']
+                            : item.targetCategories.map(
+                                (id) => categories.find((c) => c.id === id)?.name || id
+                              );
+
+                        return (
+                          <div
+                            key={item.id}
+                            className={`p-4 border rounded-xs flex flex-col justify-between gap-3 ${
+                              item.isActive
+                                ? 'border-stone-200 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-950/40'
+                                : 'border-stone-200 dark:border-stone-800 bg-stone-100/80 dark:bg-stone-900/30 opacity-75'
+                            }`}
+                          >
+                            <div className="space-y-2">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="px-2 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 font-bold text-[11px]">
+                                    {item.platform}
+                                  </span>
+                                  {item.badgeText && (
+                                    <span className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold text-[11px]">
+                                      {item.badgeText}
+                                    </span>
+                                  )}
+                                  <span className="px-2 py-0.5 rounded bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-mono text-[10px]">
+                                    ক্রম #{toBn(item.priority ?? 1)} · ক্লিক: {toBn(item.clicksCount || 0)}
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => void handleToggleAffiliateItem(item)}
+                                  className={`px-2.5 py-1 rounded text-[11px] font-bold shrink-0 cursor-pointer ${
+                                    item.isActive
+                                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                      : 'bg-stone-300 text-stone-700 dark:bg-stone-800 dark:text-stone-400'
+                                  }`}
+                                >
+                                  {item.isActive ? 'সক্রিয়' : 'বন্ধ'}
+                                </button>
+                              </div>
+
+                              <h3 className="font-bold text-sm text-stone-900 dark:text-stone-100 leading-snug">
+                                {item.title}
+                              </h3>
+
+                              <a
+                                href={item.productUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] text-blue-700 dark:text-blue-400 hover:underline break-all font-mono"
+                              >
+                                <Link2 className="w-3 h-3 shrink-0" />
+                                <span>{item.productUrl}</span>
+                              </a>
+
+                              <div className="flex flex-wrap gap-1 pt-1">
+                                {targetLabels.map((lbl) => (
+                                  <span
+                                    key={lbl}
+                                    className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900 text-[10px] font-semibold"
+                                  >
+                                    {lbl}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 pt-2 border-t border-stone-200 dark:border-stone-800">
+                              <span className="text-[11px] text-stone-500">
+                                বাটন: <strong>{item.ctaText || 'অফারটি দেখুন'}</strong>
+                                {item.priceText ? ` · ${item.priceText}` : ''}
+                              </span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => loadAffiliateIntoForm(item)}
+                                  className="px-2.5 py-1 rounded bg-stone-900 dark:bg-stone-800 text-white hover:bg-rose-800 font-bold inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Edit3 className="w-3 h-3" />
+                                  <span>সম্পাদনা</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => void handleDeleteAffiliateItem(item)}
+                                  className="p-1.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 hover:bg-rose-700 hover:text-white cursor-pointer"
+                                  title="মুছে ফেলুন"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
             );
@@ -2589,7 +3592,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
                 </p>
               </div>
               <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 divide-y divide-stone-100 dark:divide-stone-800 rounded-xs">
-                {INITIAL_HOMEPAGE_SECTIONS.map((sec, idx) => {
+                {orderedHomepageSections.map((sec, idx) => {
                   const meta = SECTION_TYPE_REGISTRY[sec.type];
                   const filePath = meta?.componentFile || 'src/components/sections/CategorySplitSection.tsx';
                   return (
@@ -3225,11 +4228,13 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
 
 function AdSlotEditorCard({
   slot,
+  sectionBadge,
   busy,
   onToggle,
   onSave,
 }: {
   slot: AdSlot;
+  sectionBadge?: string;
   busy: boolean;
   onToggle: () => void;
   onSave: (patch: {
@@ -3264,7 +4269,7 @@ function AdSlotEditorCard({
     slot.id === 'AD-22' ||
     slot.id === 'AD-23' ||
     slot.position.includes('sidebar');
-  const sizeBadge = isVideoSlot || isSidebarSlot ? '300×250' : '728×90';
+  const sizeBadge = isVideoSlot || isSidebarSlot ? '300×250' : slot.adType === 'notification' ? '320×50' : '728×90';
   const isNotifySlot =
     slot.id === 'AD-NOTIFY' || slot.id === 'AD-NOTIFY-2' || slot.adType === 'notification';
   const networkMeta = getAdNetworkOption(adNetwork);
@@ -3293,6 +4298,11 @@ function AdSlotEditorCard({
             <span className="font-mono text-[10px] text-rose-800 dark:text-rose-400 font-bold">
               {slot.id}
             </span>
+            {sectionBadge && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold border border-emerald-200 dark:border-emerald-900">
+                {sectionBadge}
+              </span>
+            )}
             <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-semibold">
               {networkMeta.shortLabel}
             </span>
@@ -3310,7 +4320,7 @@ function AdSlotEditorCard({
               </span>
             )}
           </div>
-          <h4 className="font-bold text-stone-900 dark:text-stone-100 mt-0.5 leading-snug">{slot.name}</h4>
+          <h4 className="font-bold text-stone-900 dark:text-stone-100 mt-1 leading-snug">{slot.name}</h4>
         </div>
         <button
           type="button"

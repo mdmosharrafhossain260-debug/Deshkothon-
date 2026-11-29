@@ -172,7 +172,7 @@ service cloud.firestore {
           'publisherName', 'contactEmail', 'contactPhone', 'officeAddress',
           'facebookUrl', 'youtubeUrl', 'instagramUrl', 'xUrl',
           'linkedinUrl', 'threadsUrl', 'whatsappChannelUrl', 'telegramUrl',
-          'updatedAt'
+          'affiliatesEnabled', 'affiliatesSeeded', 'updatedAt'
         ]) &&
         data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 120 &&
         (!('siteNameEn' in data) || (data.siteNameEn is string && data.siteNameEn.size() <= 120)) &&
@@ -195,6 +195,8 @@ service cloud.firestore {
         (!('threadsUrl' in data) || (data.threadsUrl is string && data.threadsUrl.size() <= 500)) &&
         (!('whatsappChannelUrl' in data) || (data.whatsappChannelUrl is string && data.whatsappChannelUrl.size() <= 500)) &&
         (!('telegramUrl' in data) || (data.telegramUrl is string && data.telegramUrl.size() <= 500)) &&
+        (!('affiliatesEnabled' in data) || data.affiliatesEnabled is bool) &&
+        (!('affiliatesSeeded' in data) || data.affiliatesSeeded is bool) &&
         data.updatedAt is timestamp;
     }
 
@@ -280,6 +282,38 @@ service cloud.firestore {
         data.status in ['pending', 'approved', 'rejected'] &&
         (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300)) &&
         data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAffiliateLink(data, linkId) {
+      return data.keys().hasAll(['id', 'title', 'platform', 'productUrl', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'title', 'platform', 'productUrl', 'imageUrl',
+          'badgeText', 'priceText', 'ctaText', 'targetCategories',
+          'keywords', 'isActive', 'clicksCount', 'priority', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == linkId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 240 &&
+        data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 100 &&
+        data.productUrl is string && data.productUrl.size() >= 1 && data.productUrl.size() <= 800 &&
+        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 800)) &&
+        (!('badgeText' in data) || (data.badgeText is string && data.badgeText.size() <= 80)) &&
+        (!('priceText' in data) || (data.priceText is string && data.priceText.size() <= 120)) &&
+        (!('ctaText' in data) || (data.ctaText is string && data.ctaText.size() <= 80)) &&
+        (!('targetCategories' in data) || (
+          data.targetCategories is list &&
+          data.targetCategories.size() <= 30 &&
+          (data.targetCategories.size() == 0 || (data.targetCategories[0] is string && data.targetCategories[0].size() <= 64))
+        )) &&
+        (!('keywords' in data) || (
+          data.keywords is list &&
+          data.keywords.size() <= 25 &&
+          (data.keywords.size() == 0 || (data.keywords[0] is string && data.keywords[0].size() <= 60))
+        )) &&
+        data.isActive is bool &&
+        (!('clicksCount' in data) || (data.clicksCount is number && data.clicksCount >= 0)) &&
+        (!('priority' in data) || data.priority is number) &&
         data.updatedAt is timestamp;
     }
 
@@ -534,6 +568,31 @@ service cloud.firestore {
         isAdmin() ||
         (isVerifiedUser() && existing().userUid == request.auth.uid && existing().status == 'pending')
       );
+    }
+
+    // Affiliate links managed by admin
+    match /affiliateLinks/{linkId} {
+      allow get: if isValidId(linkId) && (existing().isActive == true || isAdmin());
+      allow list: if existing().isActive == true || isBootstrappedAdmin();
+      allow create: if isAdmin() &&
+        isValidId(linkId) &&
+        isValidAffiliateLink(incoming(), linkId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(linkId) &&
+        isValidAffiliateLink(incoming(), linkId) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().isActive == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['clicksCount', 'updatedAt']) &&
+            incoming().clicksCount is number &&
+            incoming().clicksCount == existing().clicksCount + 1
+          )
+        );
+      allow delete: if isAdmin() && isValidId(linkId);
     }
   }
 }

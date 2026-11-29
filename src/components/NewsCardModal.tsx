@@ -1,8 +1,9 @@
 import { type ChangeEvent, useEffect, useRef, useState } from 'react';
-import { Download, Image as ImageIcon, Megaphone, Trash2, Upload, X } from 'lucide-react';
+import { Check, Copy, Download, Image as ImageIcon, Megaphone, Trash2, Upload, X } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import type { Article } from '../types/news';
 import { formatBnDate } from '../utils/bengali';
+import { buildArticleSharePayload } from '../utils/socialShare';
 
 interface NewsCardModalProps {
   article: Article | null;
@@ -34,6 +35,7 @@ export function NewsCardModal({ article, onClose }: NewsCardModalProps) {
   const [sponsorText, setSponsorText] = useState(
     ui('স্পন্সরড বিজ্ঞাপন · দেশকথন ডিজিটাল', 'Sponsored Ad · DeshKothon Digital')
   );
+  const [captionCopied, setCaptionCopied] = useState(false);
 
   useEffect(() => {
     if (article) {
@@ -353,6 +355,16 @@ export function NewsCardModal({ article, onClose }: NewsCardModalProps) {
 
   if (!article) return null;
 
+  const sharePayload = buildArticleSharePayload(article, undefined, lang);
+
+  const handleCopyCaption = () => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(sharePayload.cardCaption).catch(() => {});
+    }
+    setCaptionCopied(true);
+    setTimeout(() => setCaptionCopied(false), 2400);
+  };
+
   const handleDownload = () => {
     if (!canvasRef.current) return;
     try {
@@ -572,14 +584,48 @@ export function NewsCardModal({ article, onClose }: NewsCardModalProps) {
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={handleDownload}
-              className="w-full py-2.5 bg-rose-900 hover:bg-rose-800 text-white font-bold rounded flex items-center justify-center gap-2 transition-colors cursor-pointer"
-            >
-              <Download className="w-4 h-4" />
-              <span>{ui('নিউজ কার্ড ডাউনলোড করুন (PNG)', 'Download News Card (PNG)')}</span>
-            </button>
+            {/* Ready-to-post caption & SEO hashtags preview */}
+            <div className="p-2.5 bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700 rounded-xs space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-stone-700 dark:text-stone-300">
+                  {ui('প্রস্তুত সোশ্যাল ক্যাপশন ও হ্যাশট্যাগ', 'Ready Caption & Ranking Hashtags')}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyCaption}
+                  className={`px-2 py-1 rounded text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                    captionCopied
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-stone-900 dark:bg-stone-700 text-white hover:bg-rose-800'
+                  }`}
+                >
+                  {captionCopied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                  <span>{captionCopied ? ui('কপি হয়েছে ✓', 'Copied ✓') : ui('ক্যাপশন কপি', 'Copy Caption')}</span>
+                </button>
+              </div>
+              <p className="text-[11px] text-stone-600 dark:text-stone-300 whitespace-pre-line line-clamp-4 leading-relaxed">
+                {sharePayload.cardCaption}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handleCopyCaption}
+                className="w-full py-2.5 bg-stone-900 hover:bg-stone-800 dark:bg-stone-700 dark:hover:bg-stone-600 text-white font-bold rounded flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                {captionCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                <span>{captionCopied ? ui('ক্যাপশন কপি হয়েছে', 'Caption Copied') : ui('পোস্ট ও হ্যাশট্যাগ কপি', 'Copy Post & Tags')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDownload}
+                className="w-full py-2.5 bg-rose-900 hover:bg-rose-800 text-white font-bold rounded flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>{ui('কার্ড ডাউনলোড (PNG)', 'Download Card (PNG)')}</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

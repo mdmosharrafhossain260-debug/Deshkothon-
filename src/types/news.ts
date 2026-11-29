@@ -131,6 +131,8 @@ export interface SiteSettings {
   threadsUrl?: string;
   telegramUrl?: string;
   whatsappChannelUrl?: string;
+  affiliatesEnabled?: boolean;
+  affiliatesSeeded?: boolean;
 }
 
 export interface CommentItem {
@@ -158,6 +160,8 @@ export interface AffiliateProduct {
   keywords?: string[];
   isActive: boolean;
   clicksCount?: number;
+  priority?: number;
+  updatedAt?: unknown;
 }
 
 export type PayoutMethod = 'bkash' | 'nagad' | 'rocket' | 'bank';

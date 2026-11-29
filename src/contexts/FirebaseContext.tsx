@@ -29,6 +29,7 @@ import {
 } from 'firebase/firestore';
 import {
   INITIAL_AD_SLOTS,
+  INITIAL_AFFILIATE_PRODUCTS,
   INITIAL_ARTICLES,
   INITIAL_CATEGORIES,
   INITIAL_COMMENTS,
@@ -45,6 +46,7 @@ import {
 } from '../firebase';
 import type {
   AdSlot,
+  AffiliateProduct,
   AnalyticsEventItem,
   Article,
   CommentItem,
@@ -99,6 +101,7 @@ interface FirebaseContextValue {
   authError: string | null;
   articles: Article[];
   adSlots: AdSlot[];
+  affiliateLinks: AffiliateProduct[];
   settings: SiteSettings;
   bookmarks: string[];
   withdrawals: WithdrawalRequest[];
@@ -127,6 +130,11 @@ interface FirebaseContextValue {
     adminNote?: string
   ) => Promise<void>;
   saveAdminAdSlot: (slot: AdSlot) => Promise<void>;
+  saveAdminAffiliateLink: (
+    item: Partial<AffiliateProduct> & { title: string; platform: string; productUrl: string }
+  ) => Promise<AffiliateProduct>;
+  deleteAdminAffiliateLink: (linkId: string) => Promise<void>;
+  trackAffiliateClick: (link: AffiliateProduct, article?: Article) => void;
   saveAdminSettings: (next: Partial<SiteSettings>) => Promise<void>;
   fetchAllUsers: () => Promise<UserAccount[]>;
   fetchAllComments: () => Promise<CommentItem[]>;
@@ -155,6 +163,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
 
   const [publishedRemoteArticles, setPublishedRemoteArticles] = useState<Article[]>([]);
   const [remoteAdSlots, setRemoteAdSlots] = useState<Record<string, AdSlot>>({});
+  const [remoteAffiliateLinks, setRemoteAffiliateLinks] = useState<AffiliateProduct[]>([]);
   const [remoteSettings, setRemoteSettings] = useState<Partial<SiteSettings> | null>(null);
   const [withdrawals, setWithdrawals] = useState<WithdrawalRequest[]>([]);
   const [remoteAnalyticsEvents, setRemoteAnalyticsEvents] = useState<AnalyticsEventItem[]>([]);
@@ -304,6 +313,17 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         } catch {
           // ignore
         }
+
+        try {
+          const affSnap = await getDocs(
+            query(collection(db, 'affiliateLinks'), where('isActive', '==', true))
+          );
+          if (!cancelled) {
+            setRemoteAffiliateLinks(affSnap.docs.map((d) => d.data() as AffiliateProduct));
+          }
+        } catch {
+          // ignore
+        }
       };
       void loadPublic();
       return () => {
@@ -396,6 +416,18 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       (err) => handleFirestoreError(err, OperationType.GET, 'settings/site')
     );
 
+    const affQuery = isAdmin
+      ? collection(db, 'affiliateLinks')
+      : query(collection(db, 'affiliateLinks'), where('isActive', '==', true));
+
+    const unsubAffiliates = onSnapshot(
+      affQuery,
+      (snap) => {
+        setRemoteAffiliateLinks(snap.docs.map((d) => d.data() as AffiliateProduct));
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'affiliateLinks')
+    );
+
     let unsubAnalyticsEvents = () => {};
     let unsubMonetization = () => {};
 
@@ -470,6 +502,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       unsubWithdrawals();
       unsubAds();
       unsubSettings();
+      unsubAffiliates();
       unsubAnalyticsEvents();
       unsubMonetization();
     };
@@ -501,9 +534,20 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   const settings = useMemo(() => {
     return {
       ...INITIAL_SETTINGS,
+      affiliatesEnabled: true,
       ...(remoteSettings || {}),
     };
   }, [remoteSettings]);
+
+  const affiliateLinks = useMemo(() => {
+    const source =
+      remoteSettings?.affiliatesSeeded || remoteAffiliateLinks.length > 0
+        ? remoteAffiliateLinks
+        : INITIAL_AFFILIATE_PRODUCTS;
+    return [...source].sort(
+      (a, b) => Number(a.priority ?? 100) - Number(b.priority ?? 100)
+    );
+  }, [remoteAffiliateLinks, remoteSettings?.affiliatesSeeded]);
 
   const bookmarks = user && userAccount ? userAccount.bookmarks || [] : guestBookmarks;
 
@@ -903,12 +947,98 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       threadsUrl: clampStr(merged.threadsUrl, 500),
       whatsappChannelUrl: clampStr(merged.whatsappChannelUrl, 500),
       telegramUrl: clampStr(merged.telegramUrl, 500),
+      affiliatesEnabled: merged.affiliatesEnabled !== false,
+      affiliatesSeeded: Boolean(merged.affiliatesSeeded),
       updatedAt: serverTimestamp(),
     };
     try {
       await setDoc(doc(db, 'settings', 'site'), payload);
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  };
+
+  const materializeInitialAffiliatesIfNeeded = async (excludeId?: string) => {
+    if (remoteSettings?.affiliatesSeeded) return;
+    const existingIds = new Set(remoteAffiliateLinks.map((a) => a.id));
+    for (let idx = 0; idx < INITIAL_AFFILIATE_PRODUCTS.length; idx += 1) {
+      const def = INITIAL_AFFILIATE_PRODUCTS[idx];
+      if (!def || def.id === excludeId || existingIds.has(def.id)) continue;
+      const defId = sanitizeId(def.id);
+      await setDoc(doc(db, 'affiliateLinks', defId), {
+        id: defId,
+        title: clampStr(def.title, 240),
+        platform: clampStr(def.platform, 100),
+        productUrl: clampStr(def.productUrl, 800),
+        imageUrl: clampStr(def.imageUrl, 800),
+        badgeText: clampStr(def.badgeText, 80),
+        priceText: clampStr(def.priceText, 120),
+        ctaText: clampStr(def.ctaText, 80),
+        targetCategories: (def.targetCategories || []).map((c) => clampStr(c, 64)).filter(Boolean).slice(0, 30),
+        keywords: (def.keywords || []).map((k) => clampStr(k, 60)).filter(Boolean).slice(0, 25),
+        isActive: Boolean(def.isActive),
+        clicksCount: Math.max(0, Number(def.clicksCount || 0)),
+        priority: Number(def.priority ?? idx + 1),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await saveAdminSettings({ affiliatesSeeded: true });
+  };
+
+  const saveAdminAffiliateLink = async (
+    input: Partial<AffiliateProduct> & { title: string; platform: string; productUrl: string }
+  ): Promise<AffiliateProduct> => {
+    if (!user || !isAdmin) throw new Error('অ্যাডমিন অনুমোদন প্রয়োজন।');
+    const id = sanitizeId(input.id || `aff-${Date.now()}`);
+    await materializeInitialAffiliatesIfNeeded(id);
+    const path = `affiliateLinks/${id}`;
+    const targetCategories = (input.targetCategories || [])
+      .map((c) => clampStr(c, 64))
+      .filter(Boolean)
+      .slice(0, 30);
+    const keywords = (input.keywords || [])
+      .map((k) => clampStr(k, 60))
+      .filter(Boolean)
+      .slice(0, 25);
+
+    const payload = {
+      id,
+      title: clampStr(input.title, 240),
+      platform: clampStr(input.platform, 100) || 'অফার',
+      productUrl: clampStr(input.productUrl, 800) || 'https://',
+      imageUrl: clampStr(input.imageUrl, 800),
+      badgeText: clampStr(input.badgeText, 80),
+      priceText: clampStr(input.priceText, 120),
+      ctaText: clampStr(input.ctaText || 'অফারটি দেখুন', 80),
+      targetCategories,
+      keywords,
+      isActive: input.isActive !== false,
+      clicksCount: Math.max(0, Number(input.clicksCount ?? 0)),
+      priority: Number(input.priority ?? 1),
+      updatedAt: serverTimestamp(),
+    };
+
+    try {
+      await setDoc(doc(db, 'affiliateLinks', id), payload);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+
+    return {
+      ...payload,
+      updatedAt: new Date().toISOString(),
+    };
+  };
+
+  const deleteAdminAffiliateLink = async (linkId: string) => {
+    if (!user || !isAdmin) throw new Error('অ্যাডমিন অনুমোদন প্রয়োজন।');
+    const cleanId = sanitizeId(linkId);
+    await materializeInitialAffiliatesIfNeeded(cleanId);
+    const path = `affiliateLinks/${cleanId}`;
+    try {
+      await deleteDoc(doc(db, 'affiliateLinks', cleanId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
     }
   };
 
@@ -1187,6 +1317,33 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     }
   };
 
+    const trackAffiliateClick = useCallback(
+      (link: AffiliateProduct, article?: Article) => {
+        const cleanId = sanitizeId(link.id);
+        trackAnalyticsEvent({
+          eventType: 'ad_click',
+          slotId: `AFF-${cleanId}`,
+          articleId: article?.id,
+          articleTitle: article?.title,
+        });
+        const currentUser = auth.currentUser;
+        if (!currentUser || !currentUser.emailVerified) return;
+        const ref = doc(db, 'affiliateLinks', cleanId);
+        void getDoc(ref)
+          .then((snap) => {
+            if (snap.exists() && snap.data()?.isActive === true) {
+              return updateDoc(ref, {
+                clicksCount: increment(1),
+                updatedAt: serverTimestamp(),
+              });
+            }
+            return undefined;
+          })
+          .catch(() => {});
+      },
+      [trackAnalyticsEvent]
+    );
+
   return (
     <FirebaseContext.Provider
       value={{
@@ -1198,6 +1355,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         authError,
         articles,
         adSlots,
+        affiliateLinks,
         settings,
         bookmarks,
         withdrawals,
@@ -1213,6 +1371,9 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         trackArticleView,
         updateWithdrawalStatus,
         saveAdminAdSlot,
+        saveAdminAffiliateLink,
+        deleteAdminAffiliateLink,
+        trackAffiliateClick,
         saveAdminSettings,
         fetchAllUsers,
         fetchAllComments,

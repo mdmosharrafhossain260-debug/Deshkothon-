@@ -440,6 +440,12 @@
           "type": "string",
           "maxLength": 500
         },
+        "affiliatesEnabled": {
+          "type": "boolean"
+        },
+        "affiliatesSeeded": {
+          "type": "boolean"
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time"
@@ -650,6 +656,72 @@
         }
       },
       "required": ["id", "userUid", "userName", "userEmail", "amount", "method", "accountNumber", "status", "createdAt", "updatedAt"]
+    },
+    "AffiliateLink": {
+      "title": "AffiliateLink",
+      "description": "Admin-managed affiliate marketing offer displayed inside matching news articles.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "productUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "badgeText": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "priceText": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "ctaText": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "targetCategories": {
+          "type": "array",
+          "description": "Bounded list of category IDs or 'all' (max 30)."
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Bounded list of matching keywords (max 25)."
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "clicksCount": {
+          "type": "number"
+        },
+        "priority": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "title", "platform", "productUrl", "isActive", "updatedAt"]
     }
   },
   "firestore": {
@@ -692,6 +764,10 @@
     "/withdrawals/{withdrawalId}": {
       "schema": { "$ref": "#/entities/WithdrawalRequest" },
       "description": "Contributor payout withdrawal requests."
+    },
+    "/affiliateLinks/{linkId}": {
+      "schema": { "$ref": "#/entities/AffiliateLink" },
+      "description": "Admin-managed affiliate links and category assignments."
     }
   }
 }

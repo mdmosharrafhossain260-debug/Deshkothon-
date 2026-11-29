@@ -72,14 +72,14 @@ export function Footer({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-8">
         {/* Top Row: Brand Logo & Description + Newsletter */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pb-8 border-b border-stone-800 items-start">
-          <div className="lg:col-span-6 space-y-3">
+          <div className="lg:col-span-6 space-y-3 flex flex-col items-center text-center lg:items-start lg:text-left">
             <button
               type="button"
               onClick={() => {
                 onNavigate('home');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="focus:outline-none cursor-pointer"
+              className="focus:outline-none cursor-pointer flex justify-center lg:justify-start"
             >
               <img
                 src="/footer-logo.png"
@@ -87,7 +87,7 @@ export function Footer({
                 onError={(e) => {
                   e.currentTarget.src = '/logo-dark.svg';
                 }}
-                className="h-14 w-auto object-contain"
+                className="h-20 sm:h-24 lg:h-14 w-auto object-contain mx-auto lg:mx-0"
               />
             </button>
             <p className="text-xs sm:text-sm text-stone-400 max-w-lg leading-relaxed">
@@ -105,63 +105,63 @@ export function Footer({
                 {t(settings.contactPhone)}
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2 pt-2">
+            <div className="w-full flex flex-nowrap items-center justify-center lg:justify-start gap-1 sm:gap-2 pt-2 overflow-x-auto no-scrollbar">
               {[
                 {
                   key: 'facebook',
                   label: 'Facebook',
                   url: settings.facebookUrl?.trim(),
                   bgClass: 'bg-[#1877F2] hover:bg-[#166fe5]',
-                  icon: <FacebookBrandIcon className="w-4 h-4" />,
+                  icon: <FacebookBrandIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />,
                 },
                 {
                   key: 'youtube',
                   label: 'YouTube',
                   url: settings.youtubeUrl?.trim(),
                   bgClass: 'bg-[#FF0000] hover:bg-[#e00000]',
-                  icon: <YouTubeBrandIcon className="w-4 h-4" />,
+                  icon: <YouTubeBrandIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />,
                 },
                 {
                   key: 'instagram',
                   label: 'Instagram',
                   url: settings.instagramUrl?.trim(),
                   bgClass: 'bg-gradient-to-tr from-[#f58529] via-[#dd2a7b] to-[#8134af] hover:opacity-90',
-                  icon: <InstagramBrandIcon className="w-4 h-4" />,
+                  icon: <InstagramBrandIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />,
                 },
                 {
                   key: 'twitter',
                   label: 'Twitter / X',
                   url: settings.xUrl?.trim(),
                   bgClass: 'bg-stone-950 hover:bg-black border border-stone-700',
-                  icon: <XTwitterBrandIcon className="w-4 h-4" />,
+                  icon: <XTwitterBrandIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />,
                 },
                 {
                   key: 'linkedin',
                   label: 'LinkedIn',
                   url: settings.linkedinUrl?.trim(),
                   bgClass: 'bg-[#0A66C2] hover:bg-[#0958a8]',
-                  icon: <LinkedInBrandIcon className="w-4 h-4" />,
+                  icon: <LinkedInBrandIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />,
                 },
                 {
                   key: 'threads',
                   label: 'Threads',
                   url: settings.threadsUrl?.trim(),
                   bgClass: 'bg-neutral-900 hover:bg-black border border-stone-700',
-                  icon: <ThreadsBrandIcon className="w-4 h-4" />,
+                  icon: <ThreadsBrandIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />,
                 },
                 {
                   key: 'whatsapp',
                   label: 'WhatsApp',
                   url: settings.whatsappChannelUrl?.trim(),
                   bgClass: 'bg-[#25D366] hover:bg-[#20bd5a]',
-                  icon: <WhatsAppBrandIcon className="w-4 h-4" />,
+                  icon: <WhatsAppBrandIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />,
                 },
                 {
                   key: 'telegram',
                   label: 'Telegram',
                   url: settings.telegramUrl?.trim(),
                   bgClass: 'bg-[#229ED9] hover:bg-[#1b8ec4]',
-                  icon: <TelegramBrandIcon className="w-4 h-4" />,
+                  icon: <TelegramBrandIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />,
                 },
               ].map((item) => (
                 <a
@@ -172,7 +172,7 @@ export function Footer({
                   onClick={(e) => {
                     if (!item.url) e.preventDefault();
                   }}
-                  className={`w-9 h-9 rounded-md flex items-center justify-center text-white shadow-xs transition-transform hover:scale-105 ${item.bgClass}`}
+                  className={`w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-md flex items-center justify-center text-white shadow-xs transition-transform hover:scale-105 ${item.bgClass}`}
                   aria-label={item.label}
                   title={
                     item.url
