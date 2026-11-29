@@ -88,7 +88,7 @@ export function NotificationAd({
   routeKey: string;
   onNavigateContact: () => void;
 }) {
-  const { trackAnalyticsEvent } = useFirebase();
+  const { trackAnalyticsEvent, adSlotsReady } = useFirebase();
   const { ui, t } = useLanguage();
   const [dismissedIds, setDismissedIds] = useState<Record<string, boolean>>({});
   const [ready, setReady] = useState(false);
@@ -102,6 +102,7 @@ export function NotificationAd({
   }, [routeKey]);
 
   const activeItems = useMemo(() => {
+    if (!adSlotsReady) return [];
     return NOTIFY_DEFS.map((def) => {
       const slot = adSlots.find((s) => s.id === def.id || s.position === def.position);
       const isEnabled = slot ? slot.isEnabled !== false : true;
@@ -112,7 +113,7 @@ export function NotificationAd({
         isVisible: ready && !dismissedIds[def.id] && isEnabled,
       };
     }).filter((item) => item.isVisible);
-  }, [adSlots, ready, dismissedIds]);
+  }, [adSlots, adSlotsReady, ready, dismissedIds]);
 
   useEffect(() => {
     if (activeItems.length === 0) return;
@@ -243,29 +244,37 @@ export function EntryVideoAd({
   routeKey: string;
   onNavigateContact: () => void;
 }) {
-  const { trackAnalyticsEvent } = useFirebase();
+  const { trackAnalyticsEvent, adSlotsReady } = useFirebase();
   const { ui, t } = useLanguage();
   const [dismissed, setDismissed] = useState(false);
   const [muted, setMuted] = useState(true);
   const [playing, setPlaying] = useState(true);
   const [progress, setProgress] = useState(0);
+  const [networkAdLoaded, setNetworkAdLoaded] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     setDismissed(false);
     setProgress(0);
     setPlaying(true);
+    setNetworkAdLoaded(false);
   }, [routeKey]);
 
   const slot = adSlots.find(
     (s) => s.id === 'AD-VIDEO-ENTRY' || s.position === 'entry_video_overlay'
   );
-  const isEnabled = slot ? slot.isEnabled !== false : true;
-  const isVisible = !dismissed && isEnabled;
-
+  const isEnabled = Boolean(slot && slot.isEnabled !== false);
   const mediaUrl = slot?.imageUrl?.trim() || '';
   const youtubeId = useMemo(() => extractYouTubeId(mediaUrl), [mediaUrl]);
   const isMp4 = useMemo(() => isDirectVideoUrl(mediaUrl), [mediaUrl]);
+  const hasNetworkCode = Boolean(
+    slot?.adNetwork &&
+      slot.adNetwork !== 'custom' &&
+      (slot.desktopCode?.trim() || slot.mobileCode?.trim())
+  );
+  // Show entry video ad only after Firestore adSlots resolve AND an actual network code or media URL is configured
+  const hasConfiguredAd = hasNetworkCode || Boolean(mediaUrl);
+  const isVisible = adSlotsReady && !dismissed && isEnabled && hasConfiguredAd;
 
   const title = slot?.adText?.trim()
     ? t(slot.adText.trim())
@@ -275,11 +284,14 @@ export function EntryVideoAd({
       );
   const targetUrl = sanitizeAdHref(slot?.targetUrl?.trim() || '#contact');
   const isExternal = targetUrl.startsWith('http');
-  const hasNetworkCode = Boolean(
-    slot?.adNetwork &&
-      slot.adNetwork !== 'custom' &&
-      (slot.desktopCode?.trim() || slot.mobileCode?.trim())
-  );
+
+  // Ensure network video ad container reveals smoothly once iframe loads (or max 1.5s fallback)
+  useEffect(() => {
+    if (!isVisible || !hasNetworkCode) return;
+    setNetworkAdLoaded(false);
+    const timer = setTimeout(() => setNetworkAdLoaded(true), 1500);
+    return () => clearTimeout(timer);
+  }, [isVisible, hasNetworkCode, routeKey, slot?.desktopCode, slot?.mobileCode]);
 
   useEffect(() => {
     if (!isVisible) return;
@@ -295,14 +307,14 @@ export function EntryVideoAd({
     });
   }, [isVisible, routeKey, trackAnalyticsEvent]);
 
-  // Smooth simulated video progress for animated fallback video spot (when no MP4/YouTube URL is set)
+  // Smooth simulated video progress for animated promo when admin supplies a custom poster image
   useEffect(() => {
-    if (!isVisible || youtubeId || isMp4 || !playing) return;
+    if (!isVisible || hasNetworkCode || youtubeId || isMp4 || !playing) return;
     const interval = setInterval(() => {
       setProgress((prev) => (prev >= 100 ? 0 : prev + 1.25));
     }, 180);
     return () => clearInterval(interval);
-  }, [isVisible, youtubeId, isMp4, playing]);
+  }, [isVisible, hasNetworkCode, youtubeId, isMp4, playing]);
 
   const togglePlay = () => {
     if (videoRef.current) {
@@ -347,10 +359,13 @@ export function EntryVideoAd({
       : defaultVideoPoster;
 
   const currentSec = Math.round((progress / 100) * 15);
+  const stageReady = !hasNetworkCode || networkAdLoaded;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-sm print:hidden transition-opacity duration-200"
+      className={`fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-sm print:hidden transition-opacity duration-200 ${
+        stageReady ? 'opacity-100' : 'opacity-0 pointer-events-none'
+      }`}
       role="dialog"
       aria-modal="true"
       aria-label={ui('ভিডিও বিজ্ঞাপন', 'Video Advertisement')}
@@ -369,7 +384,12 @@ export function EntryVideoAd({
         {/* 300x250 Aspect-Ratio Video Stage scaled to Half-Screen */}
         {hasNetworkCode && slot ? (
           <div className="w-full aspect-[300/250] bg-stone-950">
-            <AdNetworkEmbed slot={slot} scaleToFit skipImpressionTrack />
+            <AdNetworkEmbed
+              slot={slot}
+              scaleToFit
+              skipImpressionTrack
+              onLoad={() => setNetworkAdLoaded(true)}
+            />
           </div>
         ) : (
         <div className="relative w-full aspect-[300/250] bg-black overflow-hidden">

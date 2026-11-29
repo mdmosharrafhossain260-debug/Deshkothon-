@@ -9,6 +9,7 @@ interface AdNetworkEmbedProps {
   compact?: boolean;
   scaleToFit?: boolean;
   skipImpressionTrack?: boolean;
+  onLoad?: () => void;
 }
 
 const trackedNetworkImpressions = new Set<string>();
@@ -174,6 +175,7 @@ export function AdNetworkEmbed({
   className = '',
   scaleToFit = false,
   skipImpressionTrack = false,
+  onLoad,
 }: AdNetworkEmbedProps) {
   const { trackAnalyticsEvent } = useFirebase();
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -306,6 +308,7 @@ export function AdNetworkEmbed({
             className="border-0 block overflow-hidden bg-transparent"
             scrolling="no"
             loading="eager"
+            onLoad={onLoad}
           />
         </div>
       ) : (
@@ -316,6 +319,7 @@ export function AdNetworkEmbed({
           className="w-full h-full border-0 block overflow-hidden bg-transparent"
           scrolling="no"
           loading="eager"
+          onLoad={onLoad}
         />
       )}
     </div>

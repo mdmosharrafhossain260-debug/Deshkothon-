@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import {
+  assertSafeExternalUrl,
   checkRecentPostsForWebsite,
   checkRecentPostsForWebsitesBatch,
 } from './serverRecentPosts.ts';
@@ -242,7 +243,7 @@ export function createServerApp() {
 
   app.get('/generated-media/:filename', (req, res) => {
     const raw = String(req.params.filename || '');
-    if (!/^[a-z0-9_-]+\.(svg|png|jpg|webp)$/i.test(raw)) {
+    if (!/^[a-z0-9_-]+\.(svg|png|jpe?g|webp)$/i.test(raw)) {
       return res.status(400).send('Invalid filename');
     }
 
@@ -303,6 +304,145 @@ export function createServerApp() {
     }
 
     return res.status(404).send('Not found');
+  });
+
+  const ALLOWED_PROXY_IMAGE_MIME = new Set([
+    'image/jpeg',
+    'image/jpg',
+    'image/png',
+    'image/webp',
+    'image/gif',
+    'image/avif',
+  ]);
+  const MAX_PROXY_IMAGE_BYTES = 8 * 1024 * 1024;
+  const PROXY_CACHE_TTL_MS = 15 * 60 * 1000;
+  const MAX_PROXY_CACHE_ENTRIES = 40;
+  const MAX_PROXY_CACHE_TOTAL_BYTES = 18 * 1024 * 1024;
+  const imageProxyCache = new Map<
+    string,
+    { buffer: Buffer; contentType: string; cachedAt: number }
+  >();
+  let imageProxyCacheBytes = 0;
+
+  const setImageProxyCache = (urlKey: string, buffer: Buffer, contentType: string) => {
+    if (buffer.byteLength > 2 * 1024 * 1024) return;
+    const prev = imageProxyCache.get(urlKey);
+    if (prev) {
+      imageProxyCacheBytes -= prev.buffer.byteLength;
+      imageProxyCache.delete(urlKey);
+    }
+    while (
+      imageProxyCache.size >= MAX_PROXY_CACHE_ENTRIES ||
+      imageProxyCacheBytes + buffer.byteLength > MAX_PROXY_CACHE_TOTAL_BYTES
+    ) {
+      const oldestKey = imageProxyCache.keys().next().value;
+      if (!oldestKey) break;
+      const oldest = imageProxyCache.get(oldestKey);
+      if (oldest) imageProxyCacheBytes -= oldest.buffer.byteLength;
+      imageProxyCache.delete(oldestKey);
+    }
+    imageProxyCache.set(urlKey, { buffer, contentType, cachedAt: Date.now() });
+    imageProxyCacheBytes += buffer.byteLength;
+  };
+
+  app.get('/api/image-proxy', async (req, res) => {
+    try {
+      const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+      if (!rawUrl || rawUrl.length > 900 || !/^https?:\/\//i.test(rawUrl)) {
+        return res.status(400).send('Invalid image url');
+      }
+
+      const cached = imageProxyCache.get(rawUrl);
+      if (cached && Date.now() - cached.cachedAt < PROXY_CACHE_TTL_MS) {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Content-Type', cached.contentType);
+        res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
+        return res.status(200).send(cached.buffer);
+      }
+
+      let currentUrl = await assertSafeExternalUrl(rawUrl);
+      let finalRes: globalThis.Response | null = null;
+
+      for (let hop = 0; hop < 4; hop += 1) {
+        const upstream = await fetch(currentUrl.toString(), {
+          method: 'GET',
+          redirect: 'manual',
+          signal: AbortSignal.timeout(9000),
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            Accept: 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8',
+            Referer: `${currentUrl.origin}/`,
+          },
+        });
+
+        if (upstream.status >= 300 && upstream.status < 400) {
+          const loc = upstream.headers.get('location');
+          if (!loc) break;
+          currentUrl = await assertSafeExternalUrl(new URL(loc, currentUrl).toString());
+          continue;
+        }
+
+        finalRes = upstream;
+        break;
+      }
+
+      if (!finalRes || !finalRes.ok) {
+        return res.status(502).send('Upstream image unavailable');
+      }
+
+      const rawCt = (finalRes.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      if (!ALLOWED_PROXY_IMAGE_MIME.has(rawCt)) {
+        return res.status(415).send('Unsupported image content type');
+      }
+
+      const contentLengthHeader = Number(finalRes.headers.get('content-length') || '0');
+      if (Number.isFinite(contentLengthHeader) && contentLengthHeader > MAX_PROXY_IMAGE_BYTES) {
+        return res.status(413).send('Image too large');
+      }
+
+      const reader = finalRes.body?.getReader();
+      let buffer: Buffer;
+      if (!reader) {
+        const ab = await finalRes.arrayBuffer();
+        if (ab.byteLength === 0 || ab.byteLength > MAX_PROXY_IMAGE_BYTES) {
+          return res.status(413).send('Invalid image size');
+        }
+        buffer = Buffer.from(ab);
+      } else {
+        const chunks: Uint8Array[] = [];
+        let total = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) {
+            if (total + value.byteLength > MAX_PROXY_IMAGE_BYTES) {
+              try {
+                await reader.cancel();
+              } catch {
+                // ignore
+              }
+              return res.status(413).send('Image too large');
+            }
+            chunks.push(value);
+            total += value.byteLength;
+          }
+        }
+        if (total === 0) {
+          return res.status(502).send('Empty image response');
+        }
+        buffer = Buffer.concat(chunks);
+      }
+
+      const normalizedType = rawCt === 'image/jpg' ? 'image/jpeg' : rawCt;
+      setImageProxyCache(rawUrl, buffer, normalizedType);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Type', normalizedType);
+      res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
+      return res.status(200).send(buffer);
+    } catch {
+      return res.status(502).send('Image proxy error');
+    }
   });
 
   app.post('/api/translate', async (req, res) => {

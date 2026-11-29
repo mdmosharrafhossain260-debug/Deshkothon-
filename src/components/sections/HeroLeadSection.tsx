@@ -30,6 +30,7 @@ export function HeroLeadSection({ allArticles, onNavigate }: SectionRenderProps)
             <NewsImage
               src={leadArticle.featuredImage}
               alt={leadArticle.title}
+              priority
               className="w-full h-full object-cover group-hover:scale-101 transition-transform duration-300"
             />
           </div>
@@ -79,6 +80,7 @@ export function HeroLeadSection({ allArticles, onNavigate }: SectionRenderProps)
               <NewsImage
                 src={art.featuredImage}
                 alt={art.title}
+                priority
                 className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
               />
             </div>

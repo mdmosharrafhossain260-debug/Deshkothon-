@@ -581,6 +581,7 @@ export function ArticleDetail({
                   src={article.featuredImage}
                   alt={article.imageAlt || article.imageCaption || `${article.title} — ${article.categoryName}`}
                   title={article.title}
+                  priority
                   className="w-full h-full object-cover"
                 />
               </div>

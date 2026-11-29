@@ -3,6 +3,7 @@ import { Check, Copy, Download, Image as ImageIcon, Megaphone, Trash2, Upload, X
 import { useLanguage } from '../contexts/LanguageContext';
 import type { Article } from '../types/news';
 import { formatBnDate } from '../utils/bengali';
+import { buildImageProxyUrl, resolveArticleImageUrl } from '../utils/resolveAssetUrl';
 import { buildArticleSharePayload } from '../utils/socialShare';
 
 interface NewsCardModalProps {
@@ -326,13 +327,23 @@ export function NewsCardModal({ article, onClose }: NewsCardModalProps) {
       ctx.drawImage(img, dx, dy, drawW, drawH);
       loadSponsorAndDraw();
     };
+    const resolvedImgSrc = resolveArticleImageUrl(article.featuredImage);
+    const canvasImgSrc = /^https?:\/\//i.test(resolvedImgSrc)
+      ? buildImageProxyUrl(resolvedImgSrc)
+      : resolvedImgSrc;
+    let triedDirectFallback = false;
     img.onerror = () => {
       if (cancelled) return;
+      if (!triedDirectFallback && canvasImgSrc !== resolvedImgSrc) {
+        triedDirectFallback = true;
+        img.src = resolvedImgSrc;
+        return;
+      }
       ctx.fillStyle = '#1c1917';
       ctx.fillRect(0, 0, dims.width, dims.height);
       loadSponsorAndDraw();
     };
-    img.src = article.featuredImage || '/default-article.png';
+    img.src = canvasImgSrc;
 
     return () => {
       cancelled = true;

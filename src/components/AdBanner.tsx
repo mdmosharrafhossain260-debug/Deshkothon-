@@ -97,7 +97,7 @@ export function AdBanner({
   adSlots: AdSlot[];
   className?: string;
 }) {
-  const { trackAnalyticsEvent } = useFirebase();
+  const { trackAnalyticsEvent, adSlotsReady } = useFirebase();
   const { ui, t } = useLanguage();
   const slot = adSlots.find((s) => s.id === slotId);
   const [imgFailed, setImgFailed] = useState(false);
@@ -105,7 +105,7 @@ export function AdBanner({
   const isVisible = !(slot && slot.isEnabled === false);
 
   useEffect(() => {
-    if (!isVisible) return;
+    if (!adSlotsReady || !isVisible) return;
     const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
     if (currentPath === '/admin') return;
     const key = `${slotId}:${currentPath}`;
@@ -116,7 +116,7 @@ export function AdBanner({
       path: currentPath,
       slotId,
     });
-  }, [isVisible, slotId, trackAnalyticsEvent]);
+  }, [adSlotsReady, isVisible, slotId, trackAnalyticsEvent]);
 
   if (!isVisible) return null;
 
@@ -128,6 +128,17 @@ export function AdBanner({
   const ratioContainerClass = isSidebar
     ? 'max-w-[300px] w-full aspect-[300/250]'
     : 'max-w-[728px] w-full aspect-[728/90]';
+
+  if (!adSlotsReady) {
+    return (
+      <div className={`mt-0 mb-2 ad-banner w-full flex flex-col items-center ${className}`}>
+        <div
+          className={`${ratioContainerClass} rounded-xs bg-stone-100/70 dark:bg-stone-900/50`}
+          aria-hidden="true"
+        />
+      </div>
+    );
+  }
 
   const hasNetworkCode = Boolean(
     slot &&
@@ -205,14 +216,14 @@ export function StickyBottomAd({
   adSlots: AdSlot[];
   onNavigateContact: () => void;
 }) {
-  const { trackAnalyticsEvent } = useFirebase();
+  const { trackAnalyticsEvent, adSlotsReady } = useFirebase();
   const { ui, t } = useLanguage();
   const [dismissed, setDismissed] = useState(false);
   const slot =
     adSlots.find((s) => s.id === 'AD-STICKY' || s.position === 'sticky_bottom') ||
     adSlots.find((s) => s.id === 'AD-08' || s.position === 'home_bottom');
 
-  const isVisible = !dismissed && Boolean(slot && slot.isEnabled);
+  const isVisible = adSlotsReady && !dismissed && Boolean(slot && slot.isEnabled);
 
   useEffect(() => {
     if (!isVisible || !slot) return;

@@ -96,6 +96,7 @@ interface FirebaseContextValue {
   user: User | null;
   userAccount: UserAccount | null;
   authReady: boolean;
+  adSlotsReady: boolean;
   isAdmin: boolean;
   authLoading: boolean;
   authError: string | null;
@@ -158,6 +159,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [userAccount, setUserAccount] = useState<UserAccount | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [adSlotsReady, setAdSlotsReady] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -279,51 +281,63 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     if (!user) {
       let cancelled = false;
       const loadPublic = async () => {
-        try {
-          const artQuery = query(collection(db, 'articles'), where('status', '==', 'published'));
-          const artSnap = await getDocs(artQuery);
-          if (!cancelled) {
-            setPublishedRemoteArticles(artSnap.docs.map((d) => d.data() as Article));
+        const articlesTask = (async () => {
+          try {
+            const artQuery = query(collection(db, 'articles'), where('status', '==', 'published'));
+            const artSnap = await getDocs(artQuery);
+            if (!cancelled) {
+              setPublishedRemoteArticles(artSnap.docs.map((d) => d.data() as Article));
+            }
+          } catch {
+            // ignore if public read empty or offline
           }
-        } catch {
-          // ignore if public read empty or offline
-        }
+        })();
 
-        try {
-          const adSnap = await getDocs(
-            query(collection(db, 'adSlots'), where('isEnabled', 'in', [true, false]))
-          );
-          if (!cancelled) {
-            const map: Record<string, AdSlot> = {};
-            adSnap.docs.forEach((d) => {
-              const s = d.data() as AdSlot;
-              map[s.id] = s;
-            });
-            setRemoteAdSlots(map);
+        const adsTask = (async () => {
+          try {
+            const adSnap = await getDocs(
+              query(collection(db, 'adSlots'), where('isEnabled', 'in', [true, false]))
+            );
+            if (!cancelled) {
+              const map: Record<string, AdSlot> = {};
+              adSnap.docs.forEach((d) => {
+                const s = d.data() as AdSlot;
+                map[s.id] = s;
+              });
+              setRemoteAdSlots(map);
+            }
+          } catch {
+            // ignore
+          } finally {
+            if (!cancelled) setAdSlotsReady(true);
           }
-        } catch {
-          // ignore
-        }
+        })();
 
-        try {
-          const setSnap = await getDoc(doc(db, 'settings', 'site'));
-          if (!cancelled && setSnap.exists()) {
-            setRemoteSettings(setSnap.data() as Partial<SiteSettings>);
+        const settingsTask = (async () => {
+          try {
+            const setSnap = await getDoc(doc(db, 'settings', 'site'));
+            if (!cancelled && setSnap.exists()) {
+              setRemoteSettings(setSnap.data() as Partial<SiteSettings>);
+            }
+          } catch {
+            // ignore
           }
-        } catch {
-          // ignore
-        }
+        })();
 
-        try {
-          const affSnap = await getDocs(
-            query(collection(db, 'affiliateLinks'), where('isActive', '==', true))
-          );
-          if (!cancelled) {
-            setRemoteAffiliateLinks(affSnap.docs.map((d) => d.data() as AffiliateProduct));
+        const affiliatesTask = (async () => {
+          try {
+            const affSnap = await getDocs(
+              query(collection(db, 'affiliateLinks'), where('isActive', '==', true))
+            );
+            if (!cancelled) {
+              setRemoteAffiliateLinks(affSnap.docs.map((d) => d.data() as AffiliateProduct));
+            }
+          } catch {
+            // ignore
           }
-        } catch {
-          // ignore
-        }
+        })();
+
+        await Promise.allSettled([articlesTask, adsTask, settingsTask, affiliatesTask]);
       };
       void loadPublic();
       return () => {
@@ -402,8 +416,12 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
           map[s.id] = s;
         });
         setRemoteAdSlots(map);
+        setAdSlotsReady(true);
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'adSlots')
+      (err) => {
+        setAdSlotsReady(true);
+        handleFirestoreError(err, OperationType.LIST, 'adSlots');
+      }
     );
 
     const unsubSettings = onSnapshot(
@@ -1350,6 +1368,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         user,
         userAccount,
         authReady,
+        adSlotsReady,
         isAdmin,
         authLoading,
         authError,
