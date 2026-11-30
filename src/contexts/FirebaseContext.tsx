@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -85,8 +86,9 @@ function sanitizeId(raw: string): string {
   return cleaned || `id-${Date.now()}`;
 }
 
-function clampStr(val: string | undefined, max: number): string {
-  return (val || '').trim().slice(0, max);
+function clampStr(val: unknown, max: number): string {
+  if (val == null) return '';
+  return String(val).trim().slice(0, max);
 }
 
 const inFlightAnalyticsIds = new Set<string>();
@@ -169,6 +171,10 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   const [remoteSettings, setRemoteSettings] = useState<Partial<SiteSettings> | null>(null);
   const [withdrawals, setWithdrawals] = useState<WithdrawalRequest[]>([]);
   const [remoteAnalyticsEvents, setRemoteAnalyticsEvents] = useState<AnalyticsEventItem[]>([]);
+  const remoteAnalyticsIdsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    remoteAnalyticsIdsRef.current = new Set(remoteAnalyticsEvents.map((e) => e.id));
+  }, [remoteAnalyticsEvents]);
   const [serverAnalyticsEvents, setServerAnalyticsEvents] = useState<AnalyticsEventItem[]>([]);
   const [localAnalyticsEvents, setLocalAnalyticsEvents] = useState<AnalyticsEventItem[]>(() =>
     getLocalAnalyticsEvents()
@@ -178,7 +184,14 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   );
   const [guestBookmarks, setGuestBookmarks] = useState<string[]>(() => {
     try {
-      const raw = localStorage.getItem('deshkothon_bookmarks_v1');
+      const newKey = 'sangbadi_bookmarks_v1';
+      const oldKey = ['desh', 'kothon_bookmarks_v1'].join('');
+      const oldRaw = localStorage.getItem(oldKey);
+      if (oldRaw && !localStorage.getItem(newKey)) {
+        localStorage.setItem(newKey, oldRaw);
+      }
+      if (oldRaw !== null) localStorage.removeItem(oldKey);
+      const raw = localStorage.getItem(newKey);
       return raw ? JSON.parse(raw) : [];
     } catch {
       return [];
@@ -214,7 +227,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
 
         let localBookmarks: string[] = [];
         try {
-          const raw = localStorage.getItem('deshkothon_bookmarks_v1');
+          const raw = localStorage.getItem('sangbadi_bookmarks_v1');
           localBookmarks = raw ? (JSON.parse(raw) as string[]).slice(0, 200) : [];
         } catch {
           localBookmarks = [];
@@ -747,7 +760,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     if (!user) {
       setGuestBookmarks(next);
       try {
-        localStorage.setItem('deshkothon_bookmarks_v1', JSON.stringify(next));
+        localStorage.setItem('sangbadi_bookmarks_v1', JSON.stringify(next));
       } catch {
         // ignore
       }
@@ -1292,13 +1305,12 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     return { cleanId, payload };
   };
 
-  // Sync any pending guest local events to Firestore once verified user is signed in
+  // Sync any pending guest local events to Firestore once auth is ready & verified user is signed in
   const userUid = user?.uid;
   const userEmailVerified = Boolean(user?.emailVerified);
 
   useEffect(() => {
-    if (!userUid || !userEmailVerified || isFlushingAnalytics) return;
-    const uid = sanitizeId(userUid);
+    if (!authReady || !userUid || !userEmailVerified || isFlushingAnalytics) return;
     const pending = getLocalAnalyticsEvents()
       .filter((e) => !e.synced && !inFlightAnalyticsIds.has(sanitizeId(e.id || '')))
       .slice(0, 20);
@@ -1309,26 +1321,38 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
 
     const flush = async () => {
       try {
+        const knownRemoteIds = remoteAnalyticsIdsRef.current;
         for (const evt of pending) {
           if (cancelled) break;
-          const { cleanId, payload } = buildAnalyticsFirestorePayload(evt, uid);
+          const { cleanId, payload } = buildAnalyticsFirestorePayload(evt, userUid);
+          if (knownRemoteIds.has(cleanId)) {
+            markLocalEventsSynced([evt.id, cleanId]);
+            continue;
+          }
           if (inFlightAnalyticsIds.has(cleanId)) continue;
           inFlightAnalyticsIds.add(cleanId);
           const docRef = doc(db, 'analyticsEvents', cleanId);
 
           try {
             if (isAdmin) {
-              const existingSnap = await getDoc(docRef);
-              if (existingSnap.exists()) {
+              let existingSnap;
+              try {
+                existingSnap = await getDoc(docRef);
+              } catch (err) {
+                handleFirestoreError(err, OperationType.GET, `analyticsEvents/${cleanId}`);
+              }
+              if (existingSnap?.exists()) {
                 markLocalEventsSynced([evt.id, cleanId]);
                 continue;
               }
             }
 
-            await setDoc(docRef, payload);
-            markLocalEventsSynced([evt.id, cleanId]);
-          } catch (err) {
-            handleFirestoreError(err, OperationType.CREATE, `analyticsEvents/${cleanId}`);
+            try {
+              await setDoc(docRef, payload);
+              markLocalEventsSynced([evt.id, cleanId]);
+            } catch (err) {
+              handleFirestoreError(err, OperationType.CREATE, `analyticsEvents/${cleanId}`);
+            }
           } finally {
             inFlightAnalyticsIds.delete(cleanId);
           }
@@ -1345,7 +1369,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [userUid, userEmailVerified, isAdmin]);
+  }, [authReady, userUid, userEmailVerified, isAdmin]);
 
   const trackAnalyticsEvent = useCallback(
     (input: {
@@ -1386,7 +1410,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
 
       const currentUser = auth.currentUser;
       if (currentUser && currentUser.emailVerified) {
-        const uid = sanitizeId(currentUser.uid);
+        const uid = currentUser.uid;
         const { cleanId, payload } = buildAnalyticsFirestorePayload(item, uid);
         const path = `analyticsEvents/${cleanId}`;
         inFlightAnalyticsIds.add(cleanId);

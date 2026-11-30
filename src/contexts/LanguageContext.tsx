@@ -379,7 +379,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       const cleanKey = cacheKey.trim();
       const cleanSrc = sourceText.trim();
       if (!cleanKey || !cleanSrc) return;
-      if (NON_TRANSLATABLE_RE.test(cleanSrc) || cleanSrc === 'Sangbadi' || cleanSrc === 'DeshKothon') return;
+      if (NON_TRANSLATABLE_RE.test(cleanSrc) || cleanSrc === 'Sangbadi') return;
 
       const existing = dynamicByLang[targetLang]?.[cleanKey] || dynamicByLang[targetLang]?.[cleanSrc];
       if (existing) return;

@@ -163,6 +163,46 @@ function upsertCanonical(href: string) {
   link.setAttribute('href', href);
 }
 
+const DEFAULT_FAVICON_URL =
+  '/assets/aistudio/Bengali_News_Globe_Emblem__1__3ee19f52.png?v=sangbadi3';
+
+function upsertFavicon(rawHref?: string) {
+  if (typeof document === 'undefined') return;
+  const clean = (rawHref || '').trim();
+  const useDefault =
+    !clean ||
+    clean === '/favicon.ico' ||
+    clean === '/favicon.png' ||
+    clean === '/favicon.svg' ||
+    clean.includes('Bengali_News_Globe_Emblem__1__3ee19f52.png');
+  const href = useDefault ? DEFAULT_FAVICON_URL : clean;
+
+  const iconLinks = document.head.querySelectorAll<HTMLLinkElement>(
+    'link[rel="icon"], link[rel="shortcut icon"]'
+  );
+  if (iconLinks.length === 0) {
+    const link = document.createElement('link');
+    link.setAttribute('rel', 'icon');
+    link.setAttribute('type', 'image/png');
+    link.setAttribute('href', href);
+    document.head.appendChild(link);
+    return;
+  }
+  iconLinks.forEach((link) => {
+    const rel = (link.getAttribute('rel') || '').toLowerCase();
+    const sizes = (link.getAttribute('sizes') || '').trim();
+    if (rel === 'shortcut icon') {
+      link.setAttribute('href', '/favicon.ico?v=sangbadi3');
+    } else if (sizes === '32x32') {
+      link.setAttribute('href', '/favicon-32x32.png?v=sangbadi3');
+    } else if (sizes === '16x16') {
+      link.setAttribute('href', '/favicon-16x16.png?v=sangbadi3');
+    } else {
+      link.setAttribute('href', href);
+    }
+  });
+}
+
 function upsertJsonLd(data: Record<string, unknown> | Record<string, unknown>[]) {
   if (typeof document === 'undefined') return;
   let script = document.head.querySelector<HTMLScriptElement>('#dk-seo-jsonld');
@@ -364,6 +404,7 @@ export function applyPageSeoMeta(params: {
   const origin = window.location.origin;
   const canonicalUrl = `${origin}${window.location.pathname}`;
   document.documentElement.lang = lang === 'bn' ? 'bn' : lang;
+  upsertFavicon(settings.faviconUrl);
 
   const rawSiteName = isEn
     ? settings.siteNameEn || 'Sangbadi'

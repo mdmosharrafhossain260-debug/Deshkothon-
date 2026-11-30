@@ -1,8 +1,29 @@
 import type { AnalyticsEventItem, MonetizationConfig, TrafficSourceKey } from '../types/news';
 
-const SESSION_TRAFFIC_KEY = 'deshkothon_session_traffic_v1';
-const LOCAL_EVENTS_KEY = 'deshkothon_analytics_events_v1';
+const SESSION_TRAFFIC_KEY = 'sangbadi_session_traffic_v1';
+const LOCAL_EVENTS_KEY = 'sangbadi_analytics_events_v1';
 const MAX_LOCAL_EVENTS = 1500;
+
+if (typeof window !== 'undefined') {
+  try {
+    const legacyPrefix = ['desh', 'kothon_'].join('');
+    const oldSessionKey = `${legacyPrefix}session_traffic_v1`;
+    const oldEventsKey = `${legacyPrefix}analytics_events_v1`;
+    const oldSessionVal = sessionStorage.getItem(oldSessionKey);
+    if (oldSessionVal && !sessionStorage.getItem(SESSION_TRAFFIC_KEY)) {
+      sessionStorage.setItem(SESSION_TRAFFIC_KEY, oldSessionVal);
+    }
+    if (oldSessionVal !== null) sessionStorage.removeItem(oldSessionKey);
+
+    const oldEventsVal = localStorage.getItem(oldEventsKey);
+    if (oldEventsVal && !localStorage.getItem(LOCAL_EVENTS_KEY)) {
+      localStorage.setItem(LOCAL_EVENTS_KEY, oldEventsVal);
+    }
+    if (oldEventsVal !== null) localStorage.removeItem(oldEventsKey);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export interface TrafficContext {
   source: TrafficSourceKey | string;

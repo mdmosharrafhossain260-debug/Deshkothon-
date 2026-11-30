@@ -33,7 +33,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const GENERATED_MEDIA_DIR =
   process.env.VERCEL === '1'
-    ? path.join('/tmp', 'deshkothon-media')
+    ? path.join('/tmp', 'sangbadi-media')
     : path.resolve(__dirname, 'generated-media');
 const ADMIN_EMAIL = 'mdmosharrafhossain260@gmail.com';
 const FIREBASE_WEB_CONFIG = (() => {
@@ -240,6 +240,41 @@ export function createServerApp() {
   }
 
   app.use(express.json({ limit: '2mb' }));
+
+  const resolvePublicAsset = (relName: string): string | null => {
+    const candidates = [
+      path.resolve(__dirname, 'public', relName),
+      path.resolve(process.cwd(), 'public', relName),
+      path.resolve(__dirname, 'dist', relName),
+      path.resolve(process.cwd(), 'dist', relName),
+    ];
+    for (const p of candidates) {
+      if (fs.existsSync(p)) return p;
+    }
+    return null;
+  };
+
+  const serveFreshIcon = (relName: string, contentType: string) => (
+    _req: express.Request,
+    res: express.Response,
+    next: express.NextFunction
+  ) => {
+    const filePath = resolvePublicAsset(relName);
+    if (!filePath) return next();
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    return res.sendFile(filePath);
+  };
+
+  app.get('/favicon.ico', serveFreshIcon('favicon.ico', 'image/x-icon'));
+  app.get('/favicon.png', serveFreshIcon('favicon.png', 'image/png'));
+  app.get('/favicon-32x32.png', serveFreshIcon('favicon-32x32.png', 'image/png'));
+  app.get('/favicon-16x16.png', serveFreshIcon('favicon-16x16.png', 'image/png'));
+  app.get('/apple-touch-icon.png', serveFreshIcon('apple-touch-icon.png', 'image/png'));
+  app.get('/favicon.svg', serveFreshIcon('favicon.png', 'image/png'));
+  app.get(['/logo.svg', '/logo-dark.svg'], serveFreshIcon('logo.png', 'image/png'));
 
   const recoveredMediaCache = new Map<
     string,

@@ -10,7 +10,7 @@ import type {
   SiteSettings,
 } from '../types/news';
 
-export interface DeshkothonDatabase {
+export interface SangbadiDatabase {
   articles: Article[];
   categories: Category[];
   breakingNews: BreakingNewsItem[];
@@ -21,7 +21,7 @@ export interface DeshkothonDatabase {
   affiliateProducts: AffiliateProduct[];
 }
 
-const db = rawDatabase as unknown as DeshkothonDatabase;
+const db = rawDatabase as unknown as SangbadiDatabase;
 
 export const INITIAL_ARTICLES: Article[] = db.articles || [];
 export const INITIAL_CATEGORIES: Category[] = db.categories || [];
@@ -32,10 +32,29 @@ export const INITIAL_COMMENTS: CommentItem[] = db.comments || [];
 export const INITIAL_HOMEPAGE_SECTIONS: HomepageSection[] = db.homepageSections || [];
 export const INITIAL_AFFILIATE_PRODUCTS: AffiliateProduct[] = db.affiliateProducts || [];
 
-const COMMENTS_KEY = 'deshkothon_comments_v1';
-const BOOKMARKS_KEY = 'deshkothon_bookmarks_v1';
-const SUBSCRIBERS_KEY = 'deshkothon_subscribers_v1';
-const VIEWS_KEY = 'deshkothon_views_v1';
+const COMMENTS_KEY = 'sangbadi_comments_v1';
+const BOOKMARKS_KEY = 'sangbadi_bookmarks_v1';
+const SUBSCRIBERS_KEY = 'sangbadi_subscribers_v1';
+const VIEWS_KEY = 'sangbadi_views_v1';
+
+if (typeof window !== 'undefined') {
+  try {
+    const legacyPrefix = ['desh', 'kothon_'].join('');
+    (['comments_v1', 'bookmarks_v1', 'subscribers_v1', 'views_v1'] as const).forEach((suffix) => {
+      const oldKey = `${legacyPrefix}${suffix}`;
+      const newKey = `sangbadi_${suffix}`;
+      const oldVal = localStorage.getItem(oldKey);
+      if (oldVal && !localStorage.getItem(newKey)) {
+        localStorage.setItem(newKey, oldVal);
+      }
+      if (oldVal !== null) {
+        localStorage.removeItem(oldKey);
+      }
+    });
+  } catch {
+    // ignore storage access errors
+  }
+}
 
 export function getStoredComments(articleId: string): CommentItem[] {
   const base = INITIAL_COMMENTS.filter((c) => c.articleId === articleId && c.status !== 'rejected');

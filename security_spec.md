@@ -1,4 +1,4 @@
-# Security Specification — DeshKothon Firebase Rules
+# Security Specification — Sangbadi Firebase Rules
 
 ## 1. Data Invariants
 1. **Account Ownership & PII Isolation**: A `users/{userId}` document contains PII (`email`, `phone`, `location`) and may only be read (`get`), created, or updated by the authenticated verified user whose `request.auth.uid == userId`, or by a verified administrator (`isAdmin()`). `allow list` on `users` is strictly restricted to verified admins (`isBootstrappedAdmin()`).
