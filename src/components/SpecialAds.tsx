@@ -61,9 +61,9 @@ const NOTIFY_DEFS = [
     badgeBn: 'নোটিফিকেশন ১',
     badgeEn: 'Notification 1',
     defaultHeadlineBn:
-      'দেশকথন-এ বিজ্ঞাপন ও স্পনসরশিপের মাধ্যমে আপনার ব্র্যান্ড পৌঁছে দিন লক্ষ পাঠকের কাছে!',
+      'সংবাদী-তে বিজ্ঞাপন ও স্পনসরশিপের মাধ্যমে আপনার ব্র্যান্ড পৌঁছে দিন লক্ষ পাঠকের কাছে!',
     defaultHeadlineEn:
-      'Reach hundreds of thousands of readers through advertising and sponsorship on DeshKothon!',
+      'Reach hundreds of thousands of readers through advertising and sponsorship on Sangbadi!',
     defaultThumb: defaultNotifyThumb1,
   },
   {
@@ -72,9 +72,9 @@ const NOTIFY_DEFS = [
     badgeBn: 'নোটিফিকেশন ২',
     badgeEn: 'Notification 2',
     defaultHeadlineBn:
-      'সর্বশেষ ব্রেকিং আপডেট ও বিশেষ কর্পোরেট বিজ্ঞাপনের জন্য দেশকথনের সাথে যুক্ত থাকুন!',
+      'সর্বশেষ ব্রেকিং আপডেট ও বিশেষ কর্পোরেট বিজ্ঞাপনের জন্য সংবাদীর সাথে যুক্ত থাকুন!',
     defaultHeadlineEn:
-      'Stay connected with DeshKothon for breaking updates and exclusive corporate campaigns!',
+      'Stay connected with Sangbadi for breaking updates and exclusive corporate campaigns!',
     defaultThumb: defaultNotifyThumb2,
   },
 ] as const;
@@ -279,8 +279,8 @@ export function EntryVideoAd({
   const title = slot?.adText?.trim()
     ? t(slot.adText.trim())
     : ui(
-        'দেশকথন ডিজিটাল ভিডিও স্পনসরশিপ — আপনার ব্র্যান্ডের ভিডিও বিজ্ঞাপন দেখান সরাসরি প্রথম পাতায়',
-        'DeshKothon Digital Video Sponsorship — Showcase your brand video ad directly on the front page'
+        'সংবাদী ডিজিটাল ভিডিও স্পনসরশিপ — আপনার ব্র্যান্ডের ভিডিও বিজ্ঞাপন দেখান সরাসরি প্রথম পাতায়',
+        'Sangbadi Digital Video Sponsorship — Showcase your brand video ad directly on the front page'
       );
   const targetUrl = sanitizeAdHref(slot?.targetUrl?.trim() || '#contact');
   const isExternal = targetUrl.startsWith('http');
@@ -431,7 +431,7 @@ export function EntryVideoAd({
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/25 flex flex-col justify-end p-5 sm:p-7">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300 mb-1.5">
                   <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-                  <span>{ui('LIVE VIDEO SPOT · দেশকথন', 'LIVE VIDEO SPOT · DeshKothon')}</span>
+                  <span>{ui('LIVE VIDEO SPOT · সংবাদী', 'LIVE VIDEO SPOT · Sangbadi')}</span>
                 </span>
                 <h3 className="text-lg sm:text-2xl font-bold font-serif text-white leading-snug max-w-xl">
                   {title}

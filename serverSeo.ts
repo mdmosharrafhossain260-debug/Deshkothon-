@@ -75,6 +75,18 @@ function escapeXml(raw: string): string {
     .replace(/'/g, '&apos;');
 }
 
+function sanitizeSeoBrand(raw: string | undefined): string {
+  if (!raw) return '';
+  return raw
+    .replace(/দেশের কথার/g, 'সংবাদীর')
+    .replace(/দেশের কথা/g, 'সংবাদী')
+    .replace(/দেশকথনের/g, 'সংবাদীর')
+    .replace(/দেশকথন-এর/g, 'সংবাদী-র')
+    .replace(/দেশকথন-এ/g, 'সংবাদী-তে')
+    .replace(/দেশকথন/g, 'সংবাদী')
+    .replace(/DeshKothon|Deshkothon/gi, 'সংবাদী');
+}
+
 function safeHttpBase(raw: string): string {
   try {
     const parsed = new URL(raw);
@@ -84,7 +96,7 @@ function safeHttpBase(raw: string): string {
   } catch {
     // ignore
   }
-  return 'https://deshkothon.vercel.app';
+  return 'https://sangbadi.com';
 }
 
 export function resolveAbsoluteImageUrl(rawImg: string | undefined, base: string): string {
@@ -295,14 +307,14 @@ async function fetchPublishedArticlesFromFirestore(): Promise<SeoArticleInput[]>
         categoryId: f.categoryId?.stringValue?.trim(),
         categoryName: f.categoryName?.stringValue?.trim() || 'সংবাদ',
         publishedAt: f.publishedAt?.stringValue?.trim(),
-        excerpt: f.excerpt?.stringValue?.trim() || '',
+        excerpt: sanitizeSeoBrand(f.excerpt?.stringValue?.trim() || ''),
         featuredImage: f.featuredImage?.stringValue?.trim(),
-        imageCaption: f.imageCaption?.stringValue?.trim(),
-        imageAlt: f.imageAlt?.stringValue?.trim(),
-        seoTitle: f.seoTitle?.stringValue?.trim(),
-        seoDescription: f.seoDescription?.stringValue?.trim(),
-        tags,
-        authorName: f.authorName?.stringValue?.trim(),
+        imageCaption: sanitizeSeoBrand(f.imageCaption?.stringValue?.trim()) || undefined,
+        imageAlt: sanitizeSeoBrand(f.imageAlt?.stringValue?.trim()) || undefined,
+        seoTitle: sanitizeSeoBrand(f.seoTitle?.stringValue?.trim()) || undefined,
+        seoDescription: sanitizeSeoBrand(f.seoDescription?.stringValue?.trim()) || undefined,
+        tags: tags.map((t) => sanitizeSeoBrand(t) || t),
+        authorName: sanitizeSeoBrand(f.authorName?.stringValue?.trim()) || undefined,
       });
     }
     return out;
@@ -386,7 +398,7 @@ export async function buildSitemapXml(
     <loc>${escapeXml(loc)}</loc>
     <news:news>
       <news:publication>
-        <news:name>DeshKothon</news:name>
+        <news:name>সংবাদী</news:name>
         <news:language>bn</news:language>
       </news:publication>
       <news:publication_date>${escapeXml(pubDate)}</news:publication_date>
@@ -405,7 +417,33 @@ ${urls}
 </urlset>`;
   }
 
-  const staticRoutes = ['', '/latest', '/breaking', '/photos', '/videos', '/epaper'];
+  const staticRoutes = [
+    '',
+    '/latest',
+    '/breaking',
+    '/photos',
+    '/videos',
+    '/epaper',
+    '/opinion',
+    '/jobs',
+    '/special',
+    '/category/bangladesh',
+    '/category/politics',
+    '/category/international',
+    '/category/economy',
+    '/category/business',
+    '/category/sports',
+    '/category/entertainment',
+    '/category/tech',
+    '/category/lifestyle',
+    '/category/education',
+    '/category/opinion',
+    '/category/religion',
+    '/category/jobs',
+    '/category/special',
+    '/about',
+    '/contact',
+  ];
   const staticUrls = staticRoutes
     .map(
       (r) => `  <url>
@@ -496,7 +534,7 @@ export async function buildRssFeedXml(baseDir: string, appBaseUrl: string): Prom
      xmlns:atom="http://www.w3.org/2005/Atom"
      xmlns:media="http://search.yahoo.com/mrss/">
   <channel>
-    <title>দেশকথন (DeshKothon)</title>
+    <title>সংবাদী (Sangbadi)</title>
     <link>${escapeXml(base)}</link>
     <description>সত্যের সাথে মানুষের কথা — সর্বশেষ বাংলা সংবাদ</description>
     <language>bn</language>

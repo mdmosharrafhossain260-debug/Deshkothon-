@@ -143,9 +143,9 @@ function AppContent() {
       const permission = await Notification.requestPermission();
       if (permission === 'granted') {
         localStorage.setItem('dk_browser_notif_enabled', 'true');
-        new Notification('দেশকথন লাইভ নোটিফিকেশন চালু হয়েছে', {
+        new Notification('সংবাদী লাইভ নোটিফিকেশন চালু হয়েছে', {
           body: 'নতুন সংবাদ প্রকাশিত হওয়ার সাথে সাথেই আপনি নোটিফিকেশন পাবেন।',
-          icon: '/logo.png',
+          icon: '/assets/aistudio/Bengali_News_Globe_Emblem__1__3ee19f52.png',
         });
       } else {
         localStorage.setItem('dk_browser_notif_enabled', 'false');
@@ -198,7 +198,7 @@ function AppContent() {
       }).catch(() => {});
     }
 
-    setSubscribeToast('দেশকথন সাবস্ক্রাইব করা হয়েছে');
+    setSubscribeToast('সংবাদী সাবস্ক্রাইব করা হয়েছে');
     if (subscribeToastTimerRef.current) clearTimeout(subscribeToastTimerRef.current);
     subscribeToastTimerRef.current = setTimeout(() => {
       setSubscribeToast(null);
@@ -364,10 +364,10 @@ function AppContent() {
     ) {
       newlyPublished.slice(0, 2).forEach((art) => {
         try {
-          const notif = new Notification(`দেশকথন · ${art.categoryName || 'নতুন সংবাদ'}`, {
+          const notif = new Notification(`সংবাদী · ${art.categoryName || 'নতুন সংবাদ'}`, {
             body: art.title,
-            icon: art.featuredImage || '/logo.png',
-            tag: `deshkothon-${art.id}`,
+            icon: art.featuredImage || '/assets/aistudio/Bengali_News_Globe_Emblem__1__3ee19f52.png',
+            tag: `sangbadi-${art.id}`,
           });
           notif.onclick = () => {
             window.focus();
@@ -646,7 +646,7 @@ function AppContent() {
             <div className="min-w-0 flex-1 space-y-2">
               <div>
                 <p className="text-xs font-bold text-stone-900 dark:text-stone-100">
-                  দেশকথন সংবাদ নোটিফিকেশন
+                  সংবাদী সংবাদ নোটিফিকেশন
                 </p>
                 <p className="text-[11px] text-stone-600 dark:text-stone-300 mt-0.5 leading-snug">
                   নতুন সংবাদ প্রকাশিত হলেই আপনার ব্রাউজারে লাইভ নোটিফিকেশন পেতে চান?

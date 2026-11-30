@@ -94,7 +94,7 @@ export function AuthModal({ open, onClose, onNavigate }: AuthModalProps) {
             <h3 className="font-serif font-bold text-lg text-stone-900 dark:text-stone-100">
               {user
                 ? ui('প্রোফাইল বিবরণ', 'Profile Details')
-                : ui('দেশকথন অ্যাকাউন্ট লগইন', 'DeshKothon Account Login')}
+                : ui('সংবাদী অ্যাকাউন্ট লগইন', 'Sangbadi Account Login')}
             </h3>
           </div>
           <button
@@ -192,7 +192,7 @@ export function AuthModal({ open, onClose, onNavigate }: AuthModalProps) {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <h4 className="font-bold text-sm text-stone-900 dark:text-stone-100 truncate">
-                      {userAccount?.displayName || user.displayName || ui('দেশকথন পাঠক', 'DeshKothon Reader')}
+                      {userAccount?.displayName || user.displayName || ui('সংবাদী পাঠক', 'Sangbadi Reader')}
                     </h4>
                     {isAdmin ? (
                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 text-[10px] font-bold rounded">

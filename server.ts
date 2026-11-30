@@ -185,7 +185,7 @@ async function translateBatchWithModel(
               `Strict rules:\n` +
               `- Keep every "id" integer unchanged and return EVERY id from 0 to ${missingTexts.length - 1}.\n` +
               `- Translate ALL text 100% into ${targetLangName}: headlines, full multi-paragraph news articles, section headings, category/subcategory names, buttons, and calendar/date strings (including Bangla/Hijri month & era names).\n` +
-              `- Never leave Bengali script or untranslated English sentences, and never summarize or skip paragraphs (keep only brand name "DeshKothon", URLs, email addresses, or standard acronyms like ICT/GDP).\n` +
+              `- Never leave Bengali script or untranslated English sentences, and never summarize or skip paragraphs (keep only brand name "Sangbadi", URLs, email addresses, or standard acronyms like ICT/GDP).\n` +
               `- Keep short navigation/category/button labels concise (1-3 words).\n` +
               `- Preserve numbers, dates, and paragraph breaks (\\n\\n).\n\n` +
               JSON.stringify(payload),
@@ -241,7 +241,12 @@ export function createServerApp() {
 
   app.use(express.json({ limit: '2mb' }));
 
-  app.get('/generated-media/:filename', (req, res) => {
+  const recoveredMediaCache = new Map<
+    string,
+    { buffer: Buffer; contentType: string; cachedAt: number }
+  >();
+
+  app.get('/generated-media/:filename', async (req, res) => {
     const raw = String(req.params.filename || '');
     if (!/^[a-z0-9_-]+\.(svg|png|jpe?g|webp)$/i.test(raw)) {
       return res.status(400).send('Invalid filename');
@@ -279,13 +284,116 @@ export function createServerApp() {
       return res.sendFile(foundPath);
     }
 
-    if (raw.toLowerCase().endsWith('.svg')) {
-      res.setHeader(
-        'Content-Security-Policy',
-        "default-src 'none'; style-src 'unsafe-inline'; sandbox"
-      );
-      res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
-      const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675">
+    const memHit = recoveredMediaCache.get(raw);
+    if (memHit && Date.now() - memHit.cachedAt < 60 * 60 * 1000) {
+      res.setHeader('Content-Type', memHit.contentType);
+      return res.status(200).send(memHit.buffer);
+    }
+
+    // If a generated raster photo is missing on ephemeral disk (e.g. serverless), restore from slug keywords
+    if (!raw.toLowerCase().endsWith('.svg')) {
+      try {
+        const cleanQuery = raw
+          .replace(/\.[a-z0-9]+$/i, '')
+          .replace(/-\d{10,}-[a-f0-9]+$/i, '')
+          .replace(/^news-\d+-[a-f0-9]+$/i, 'bangladesh news dhaka')
+          .replace(/[-_]+/g, ' ')
+          .trim()
+          .slice(0, 80);
+
+        if (cleanQuery.length >= 3) {
+          const apiUrl =
+            'https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=' +
+            encodeURIComponent(`${cleanQuery} filetype:bitmap`) +
+            '&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=760&format=json';
+          const safeApiUrl = await assertSafeExternalUrl(apiUrl);
+          const apiRes = await fetch(safeApiUrl.toString(), {
+            signal: AbortSignal.timeout(4500),
+            headers: {
+              'User-Agent':
+                'SangbadiNewsPortal/1.0 (https://sangbadi.com; editorial@sangbadi.com)',
+            },
+          });
+          if (apiRes.ok) {
+            const payload = (await apiRes.json()) as {
+              query?: {
+                pages?: Record<
+                  string,
+                  {
+                    imageinfo?: Array<{
+                      thumburl?: string;
+                      url?: string;
+                      mime?: string;
+                      width?: number;
+                      height?: number;
+                    }>;
+                  }
+                >;
+              };
+            };
+            const candidates = Object.values(payload.query?.pages || {})
+              .map((p) => p.imageinfo?.[0])
+              .filter(
+                (ii): ii is NonNullable<typeof ii> =>
+                  Boolean(ii && (ii.thumburl || ii.url) && Number(ii.width || 0) >= 500)
+              );
+            const pick = candidates[0];
+            const pickUrl = pick?.thumburl || pick?.url;
+            if (pickUrl) {
+              const safeImgUrl = await assertSafeExternalUrl(pickUrl);
+              const imgRes = await fetch(safeImgUrl.toString(), {
+                signal: AbortSignal.timeout(6000),
+                headers: {
+                  'User-Agent':
+                    'SangbadiNewsPortal/1.0 (https://sangbadi.com; editorial@sangbadi.com)',
+                },
+              });
+              if (imgRes.ok) {
+                const ct = (imgRes.headers.get('content-type') || 'image/jpeg')
+                  .split(';')[0]
+                  .trim()
+                  .toLowerCase();
+                if (ct.startsWith('image/') && !ct.includes('svg')) {
+                  const buf = Buffer.from(await imgRes.arrayBuffer());
+                  if (buf.byteLength > 2000 && buf.byteLength < 6 * 1024 * 1024) {
+                    if (recoveredMediaCache.size >= 60) {
+                      const firstKey = recoveredMediaCache.keys().next().value;
+                      if (firstKey) recoveredMediaCache.delete(firstKey);
+                    }
+                    recoveredMediaCache.set(raw, {
+                      buffer: buf,
+                      contentType: ct,
+                      cachedAt: Date.now(),
+                    });
+                    try {
+                      const saveTarget = path.resolve(GENERATED_MEDIA_DIR, raw);
+                      if (saveTarget.startsWith(path.resolve(GENERATED_MEDIA_DIR) + path.sep)) {
+                        fs.mkdirSync(GENERATED_MEDIA_DIR, { recursive: true });
+                        fs.writeFileSync(saveTarget, buf);
+                      }
+                    } catch {
+                      // read-only fs ignore
+                    }
+                    res.setHeader('Content-Type', ct);
+                    return res.status(200).send(buf);
+                  }
+                }
+              }
+            }
+          }
+        }
+      } catch {
+        // fallback cleanly below
+      }
+    }
+
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+    );
+    res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#1c1917"/>
@@ -296,14 +404,11 @@ export function createServerApp() {
   <rect width="1200" height="675" fill="url(#bg)"/>
   <circle cx="1020" cy="140" r="180" fill="#fbbf24" fill-opacity="0.12"/>
   <rect x="72" y="72" width="190" height="44" rx="4" fill="#be123c"/>
-  <text x="167" y="101" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="22" font-weight="700">দেশকথন</text>
+  <text x="167" y="101" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="22" font-weight="700">সংবাদী</text>
   <text x="72" y="340" fill="#fafaf9" font-family="serif" font-size="48" font-weight="700">সত্যের সাথে মানুষের কথা</text>
-  <text x="72" y="400" fill="#d6d3d1" font-family="sans-serif" font-size="24">DeshKothon Digital Newsroom · Bangladesh</text>
+  <text x="72" y="400" fill="#d6d3d1" font-family="sans-serif" font-size="24">Sangbadi Digital Newsroom · Bangladesh</text>
 </svg>`;
-      return res.status(200).send(fallbackSvg);
-    }
-
-    return res.status(404).send('Not found');
+    return res.status(200).send(fallbackSvg);
   });
 
   const ALLOWED_PROXY_IMAGE_MIME = new Set([
@@ -818,7 +923,7 @@ export function createServerApp() {
         typeof req.headers.origin === 'string' && /^https?:\/\//i.test(req.headers.origin)
           ? req.headers.origin
           : '';
-      const appBaseUrl = process.env.APP_URL || reqOrigin || 'https://deshkothon.vercel.app';
+      const appBaseUrl = process.env.APP_URL || reqOrigin || 'https://sangbadi.com';
 
       const seoInput: SeoArticleInput = {
         id,
@@ -971,7 +1076,7 @@ export function createServerApp() {
       typeof req.headers.origin === 'string' && /^https?:\/\//i.test(req.headers.origin)
         ? req.headers.origin.replace(/\/+$/, '')
         : '';
-    return reqOrigin || 'https://deshkothon.vercel.app';
+    return reqOrigin || 'https://sangbadi.com';
   };
 
   app.get('/robots.txt', (req, res) => {
@@ -1239,12 +1344,22 @@ export function createServerApp() {
         return res.send(htmlTemplate);
       }
 
+      const cleanSsrBrand = (val: string) =>
+        String(val || '')
+          .replace(/দেশের কথার/g, 'সংবাদীর')
+          .replace(/দেশের কথা/g, 'সংবাদী')
+          .replace(/দেশকথনের/g, 'সংবাদীর')
+          .replace(/দেশকথন-এর/g, 'সংবাদী-র')
+          .replace(/দেশকথন-এ/g, 'সংবাদী-তে')
+          .replace(/দেশকথন/g, 'সংবাদী')
+          .replace(/DeshKothon|Deshkothon/gi, 'সংবাদী');
+
       const canonicalUrl = `${base}/article/${encodeURIComponent(art.slug || art.id)}`;
-      const rawTitle = art.seoTitle || art.title;
-      const fullTitle = `${rawTitle} | দেশকথন`;
+      const rawTitle = cleanSsrBrand(art.seoTitle || art.title);
+      const fullTitle = rawTitle.includes('সংবাদী') ? rawTitle : `${rawTitle} | সংবাদী`;
       const hashtags = Array.from(
         new Set(
-          [...(art.tags || []), art.categoryName || '', 'দেশকথন', 'DeshKothon']
+          [...(art.tags || []).map(cleanSsrBrand), art.categoryName || '', 'সংবাদী', 'Sangbadi']
             .map((t) =>
               t
                 .trim()
@@ -1258,7 +1373,7 @@ export function createServerApp() {
         .map((t) => `#${t}`)
         .join(' ');
 
-      const description = `${(art.seoDescription || art.excerpt || art.title).slice(0, 220)}${
+      const description = `${cleanSsrBrand(art.seoDescription || art.excerpt || art.title).slice(0, 220)}${
         hashtags ? ` ${hashtags}` : ''
       }`;
       const shareImage = resolveAbsoluteRasterShareImageUrl(
@@ -1277,11 +1392,12 @@ export function createServerApp() {
         dateModified: art.publishedAt || new Date().toISOString(),
         author: {
           '@type': 'Person',
-          name: art.authorName || 'দেশকথন ডেস্ক',
+          name: cleanSsrBrand(art.authorName || 'সংবাদী ডেস্ক'),
         },
         publisher: {
-          '@type': 'Organization',
-          name: 'দেশকথন (DeshKothon)',
+          '@type': 'NewsMediaOrganization',
+          name: 'সংবাদী',
+          alternateName: 'Sangbadi',
           logo: {
             '@type': 'ImageObject',
             url: `${base}/logo.png`,
@@ -1301,18 +1417,19 @@ export function createServerApp() {
         `<meta property="og:description" content="${escapeHtmlAttr(description)}" />`,
         `<meta property="og:type" content="article" />`,
         `<meta property="og:url" content="${escapeHtmlAttr(canonicalUrl)}" />`,
-        `<meta property="og:site_name" content="দেশকথন (DeshKothon)" />`,
+        `<meta property="og:site_name" content="সংবাদী" />`,
         `<meta property="og:locale" content="bn_BD" />`,
         `<meta property="og:image" content="${escapeHtmlAttr(shareImage)}" />`,
         `<meta property="og:image:secure_url" content="${escapeHtmlAttr(shareImage)}" />`,
         `<meta property="og:image:width" content="1200" />`,
         `<meta property="og:image:height" content="630" />`,
-        `<meta property="og:image:alt" content="${escapeHtmlAttr(art.imageAlt || rawTitle)}" />`,
+        `<meta property="og:image:alt" content="${escapeHtmlAttr(cleanSsrBrand(art.imageAlt || rawTitle))}" />`,
         `<meta name="twitter:card" content="summary_large_image" />`,
+        `<meta name="twitter:site" content="@sangbadi" />`,
         `<meta name="twitter:title" content="${escapeHtmlAttr(fullTitle)}" />`,
         `<meta name="twitter:description" content="${escapeHtmlAttr(description)}" />`,
         `<meta name="twitter:image" content="${escapeHtmlAttr(shareImage)}" />`,
-        `<script type="application/ld+json">${ldJson}</script>`,
+        `<script id="dk-seo-jsonld" type="application/ld+json">${ldJson}</script>`,
       ].join('\n    ');
 
       const patchedHtml = htmlTemplate
@@ -1320,11 +1437,42 @@ export function createServerApp() {
         .replace(/<meta[^>]+name="description"[^>]*>/gi, '')
         .replace(/<meta[^>]+property="og:[^"]+"[^>]*>/gi, '')
         .replace(/<meta[^>]+name="twitter:[^"]+"[^>]*>/gi, '')
+        .replace(/<script[^>]+id="dk-seo-jsonld"[^>]*>[\s\S]*?<\/script>/gi, '')
         .replace(/<head>/i, `<head>\n    ${ssrMetaBlock}`);
 
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300');
       return res.send(patchedHtml);
+    } catch {
+      return next();
+    }
+  });
+
+  app.get(['/', '/latest', '/breaking', '/epaper', '/photos', '/videos', '/category/:slug'], async (req, res, next) => {
+    try {
+      const ua = String(req.headers['user-agent'] || '');
+      const isProdRuntime = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
+      if (!isProdRuntime && !CRAWLER_UA_RE.test(ua)) {
+        return next();
+      }
+      const base = resolveRequestBaseUrl(req);
+      const htmlTemplate = await loadHtmlTemplate(base);
+      if (!htmlTemplate) return next();
+
+      const cleanPath = req.path === '/' ? '' : req.path;
+      const canonicalUrl = `${base}${cleanPath}`;
+      const ogImage = `${base}/default-article.png`;
+      const ssrSiteBlock = [
+        `<link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />`,
+        `<meta property="og:url" content="${escapeHtmlAttr(canonicalUrl)}" />`,
+        `<meta property="og:image" content="${escapeHtmlAttr(ogImage)}" />`,
+        `<meta name="twitter:image" content="${escapeHtmlAttr(ogImage)}" />`,
+      ].join('\n    ');
+
+      const patched = htmlTemplate.replace(/<head>/i, `<head>\n    ${ssrSiteBlock}`);
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300');
+      return res.send(patched);
     } catch {
       return next();
     }

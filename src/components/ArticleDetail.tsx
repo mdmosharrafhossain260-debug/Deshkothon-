@@ -339,7 +339,7 @@ export function ArticleDetail({
               <div className="flex flex-wrap items-center justify-between gap-3 py-3 border-y border-stone-200 dark:border-stone-800 text-xs text-stone-500 dark:text-stone-400">
                 <div className="space-y-0.5">
                   <div className="font-bold text-stone-900 dark:text-stone-100">
-                    {article.authorName || ui('দেশকথন ডেস্ক', 'DeshKothon Desk')}
+                    {article.authorName || ui('সংবাদী ডেস্ক', 'Sangbadi Desk')}
                   </div>
                   <div>
                     {ui('প্রকাশ:', 'Published:')} {formatBnDate(article.publishedAt, true)}
@@ -589,7 +589,7 @@ export function ArticleDetail({
                 <span>{article.imageCaption || article.title}</span>
                 <span>
                   {ui('ছবি:', 'Photo:')}{' '}
-                  {article.imagePhotographer || ui('দেশকথন আর্কাইভ', 'DeshKothon Archive')}
+                  {article.imagePhotographer || ui('সংবাদী আর্কাইভ', 'Sangbadi Archive')}
                 </span>
               </figcaption>
             </figure>
@@ -714,7 +714,7 @@ export function ArticleDetail({
             {/* Author Box */}
             <div className="p-4 sm:p-5 bg-stone-50 dark:bg-stone-900/40 border border-stone-200 dark:border-stone-800 rounded-xs flex items-center gap-4">
               <div className="w-12 h-12 rounded-full bg-rose-900 text-white flex items-center justify-center font-serif font-bold text-lg shrink-0">
-                {(article.authorName || ui('দে', 'D')).slice(0, 1)}
+                {(article.authorName || ui('স', 'S')).slice(0, 1)}
               </div>
               <div>
                 <h4 className="text-sm font-bold text-stone-900 dark:text-stone-100">
@@ -722,7 +722,7 @@ export function ArticleDetail({
                 </h4>
                 <p className="text-xs text-stone-500 dark:text-stone-400">
                   {article.authorDesignation ||
-                    ui('নিজস্ব প্রতিবেদক, দেশকথন', 'Staff Correspondent, DeshKothon')}
+                    ui('নিজস্ব প্রতিবেদক, সংবাদী', 'Staff Correspondent, Sangbadi')}
                 </p>
               </div>
             </div>
@@ -785,7 +785,7 @@ export function ArticleDetail({
                     </div>
                     <div className="px-3.5 pb-3.5 pt-2 border-t border-stone-100 dark:border-stone-800/60 flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
                       <span className="font-medium text-stone-700 dark:text-stone-300 truncate max-w-[120px]">
-                        {rel.authorName || ui('দেশকথন ডেস্ক', 'DeshKothon Desk')}
+                        {rel.authorName || ui('সংবাদী ডেস্ক', 'Sangbadi Desk')}
                       </span>
                       <span className="flex items-center gap-1 shrink-0">
                         <Clock className="w-3 h-3 text-rose-700 dark:text-rose-400" />

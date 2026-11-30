@@ -18,12 +18,12 @@ const trackedSlotImpressions = new Set<string>();
 const FALLBACK_AD_IMAGES: Record<string, { imageUrl: string; alt: string; targetUrl: string }> = {
   'AD-01': {
     imageUrl: imgBusiness,
-    alt: 'দেশকথন বাণিজ্যিক প্রচারণা',
+    alt: 'সংবাদী বাণিজ্যিক প্রচারণা',
     targetUrl: '#contact',
   },
   'AD-SINGLE-TOP': {
     imageUrl: imgMetro,
-    alt: 'বিশেষ স্পনসরড ব্যানার · দেশকথন',
+    alt: 'বিশেষ স্পনসরড ব্যানার · সংবাদী',
     targetUrl: '#contact',
   },
   'AD-SINGLE-TITLE': {
@@ -33,37 +33,37 @@ const FALLBACK_AD_IMAGES: Record<string, { imageUrl: string; alt: string; target
   },
   'AD-10': {
     imageUrl: imgBusiness,
-    alt: 'ইন-আর্টিকেল বিজ্ঞাপন · দেশকথন',
+    alt: 'ইন-আর্টিকেল বিজ্ঞাপন · সংবাদী',
     targetUrl: '#contact',
   },
   'AD-15': {
     imageUrl: imgParliament,
-    alt: 'দেশকথন কর্পোরেট বিজ্ঞাপন',
+    alt: 'সংবাদী কর্পোরেট বিজ্ঞাপন',
     targetUrl: '#contact',
   },
   'AD-CAT-TOP': {
     imageUrl: imgBusiness,
-    alt: 'বিভাগীয় শীর্ষ বিজ্ঞাপন · দেশকথন',
+    alt: 'বিভাগীয় শীর্ষ বিজ্ঞাপন · সংবাদী',
     targetUrl: '#contact',
   },
   'AD-CAT-ROW': {
     imageUrl: imgTech,
-    alt: 'দেশকথন বাণিজ্যিক প্রদর্শনী',
+    alt: 'সংবাদী বাণিজ্যিক প্রদর্শনী',
     targetUrl: '#contact',
   },
   'AD-LATEST-TOP': {
     imageUrl: imgMetro,
-    alt: 'সর্বশেষ সংবাদ স্পন্সর · দেশকথন',
+    alt: 'সর্বশেষ সংবাদ স্পন্সর · সংবাদী',
     targetUrl: '#contact',
   },
   'AD-LATEST-ROW': {
     imageUrl: imgCricket,
-    alt: 'দেশকথন ব্র্যান্ড পার্টনার',
+    alt: 'সংবাদী ব্র্যান্ড পার্টনার',
     targetUrl: '#contact',
   },
   'AD-FOOTER-MID': {
     imageUrl: imgSummit,
-    alt: 'দেশকথন-এ বিজ্ঞাপন দিয়ে আপনার ব্র্যান্ড পৌঁছে দিন লক্ষ পাঠকের কাছে',
+    alt: 'সংবাদী-তে বিজ্ঞাপন দিয়ে আপনার ব্র্যান্ড পৌঁছে দিন লক্ষ পাঠকের কাছে',
     targetUrl: '#contact',
   },
   'AD-11': {
@@ -73,17 +73,17 @@ const FALLBACK_AD_IMAGES: Record<string, { imageUrl: string; alt: string; target
   },
   'AD-21': {
     imageUrl: imgCricket,
-    alt: 'স্টিকি সাইডবার বিজ্ঞাপন ২ · দেশকথন',
+    alt: 'স্টিকি সাইডবার বিজ্ঞাপন ২ · সংবাদী',
     targetUrl: '#contact',
   },
   'AD-23': {
     imageUrl: imgBusiness,
-    alt: 'স্টিকি সাইডবার বিজ্ঞাপন ১ · দেশকথন',
+    alt: 'স্টিকি সাইডবার বিজ্ঞাপন ১ · সংবাদী',
     targetUrl: '#contact',
   },
   'AD-STICKY': {
     imageUrl: imgMetro,
-    alt: 'দেশকথন-এর সাথে আপনার ব্র্যান্ডের ডিজিটাল প্রসার নিশ্চিত করুন',
+    alt: 'সংবাদী-র সাথে আপনার ব্র্যান্ডের ডিজিটাল প্রসার নিশ্চিত করুন',
     targetUrl: '#contact',
   },
 };
@@ -159,14 +159,14 @@ export function AdBanner({
 
   const fallback = FALLBACK_AD_IMAGES[slotId] || {
     imageUrl: isSidebar ? imgTech : imgBusiness,
-    alt: 'দেশকথন প্রচারণা',
+    alt: 'সংবাদী প্রচারণা',
     targetUrl: '#contact',
   };
 
   const resolvedUrl = !imgFailed
     ? resolveAdImageUrl(slot?.imageUrl, fallback.imageUrl)
     : fallback.imageUrl;
-  const fallbackClean = cleanAdHeadline(fallback.alt, 'দেশকথন-এ আপনার ব্র্যান্ডের বিজ্ঞাপন দিন');
+  const fallbackClean = cleanAdHeadline(fallback.alt, 'সংবাদী-তে আপনার ব্র্যান্ডের বিজ্ঞাপন দিন');
   const label = cleanAdHeadline(slot?.adText ? t(slot.adText) : '', t(fallbackClean));
   const href = sanitizeAdHref(slot?.targetUrl || fallback.targetUrl);
   const isExternal = href.startsWith('http');
@@ -284,8 +284,8 @@ export function StickyBottomAd({
   const stickyLabel = cleanAdHeadline(
     slot.adText ? t(slot.adText) : '',
     ui(
-      'দেশকথন-এর সাথে আপনার ব্র্যান্ডের ডিজিটাল প্রসার নিশ্চিত করুন',
-      'Grow your brand digitally with DeshKothon'
+      'সংবাদী-র সাথে আপনার ব্র্যান্ডের ডিজিটাল প্রসার নিশ্চিত করুন',
+      'Grow your brand digitally with Sangbadi'
     )
   );
 

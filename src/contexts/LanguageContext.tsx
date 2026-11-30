@@ -90,9 +90,12 @@ function resolvePatternTranslation(
 ): string | null {
   const trimmed = text.trim();
 
-  if (trimmed.endsWith('| ছবি: দেশকথন')) {
-    const base = trimmed.slice(0, -'| ছবি: দেশকথন'.length).trim();
-    return `${lookupEn(base)} | Photo: DeshKothon`;
+  if (trimmed.endsWith('| ছবি: সংবাদী') || trimmed.endsWith('| ছবি: দেশকথন')) {
+    const suffixLen = trimmed.endsWith('| ছবি: সংবাদী')
+      ? '| ছবি: সংবাদী'.length
+      : '| ছবি: দেশকথন'.length;
+    const base = trimmed.slice(0, -suffixLen).trim();
+    return `${lookupEn(base)} | Photo: Sangbadi`;
   }
 
   const collectedPhotoMatch = trimmed.match(/^(.*)\|\s*ছবি:\s*সংগৃহীত\s*\((.+)\)$/);
@@ -102,16 +105,17 @@ function resolvePatternTranslation(
     return `${lookupEn(base)} | Photo: Courtesy (${lookupEn(source)})`;
   }
 
-  if (trimmed.endsWith('| দেশকথন')) {
-    const base = trimmed.slice(0, -'| দেশকথন'.length).trim();
-    return `${lookupEn(base)} | DeshKothon`;
+  if (trimmed.endsWith('| সংবাদী') || trimmed.endsWith('| দেশকথন')) {
+    const suffixLen = trimmed.endsWith('| সংবাদী') ? '| সংবাদী'.length : '| দেশকথন'.length;
+    const base = trimmed.slice(0, -suffixLen).trim();
+    return `${lookupEn(base)} | Sangbadi`;
   }
 
   const inquiryMatch = trimmed.match(
-    /^(.+?)\s+সংক্রান্ত সার্বিক পরিস্থিতি ও সাম্প্রতিক অগ্রগতি নিয়ে দেশকথনের বিশেষ অনুসন্ধান।$/
+    /^(.+?)\s+সংক্রান্ত সার্বিক পরিস্থিতি ও সাম্প্রতিক অগ্রগতি নিয়ে (?:সংবাদীর|দেশকথনের) বিশেষ অনুসন্ধান।$/
   );
   if (inquiryMatch) {
-    return `DeshKothon special report examining recent developments and key trends in ${lookupEn(inquiryMatch[1])}.`;
+    return `Sangbadi special report examining recent developments and key trends in ${lookupEn(inquiryMatch[1])}.`;
   }
 
   const opinionMatch = trimmed.match(
@@ -375,7 +379,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       const cleanKey = cacheKey.trim();
       const cleanSrc = sourceText.trim();
       if (!cleanKey || !cleanSrc) return;
-      if (NON_TRANSLATABLE_RE.test(cleanSrc) || cleanSrc === 'DeshKothon') return;
+      if (NON_TRANSLATABLE_RE.test(cleanSrc) || cleanSrc === 'Sangbadi' || cleanSrc === 'DeshKothon') return;
 
       const existing = dynamicByLang[targetLang]?.[cleanKey] || dynamicByLang[targetLang]?.[cleanSrc];
       if (existing) return;

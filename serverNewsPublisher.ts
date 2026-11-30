@@ -112,7 +112,7 @@ export async function rewriteAndPrepareNewsPost(
   });
 
   const prompt =
-    `আপনি 'দেশকথন' বাংলা সংবাদপত্রের একজন জ্যেষ্ঠ বার্তা সম্পাদক। নিচের সংবাদ তথ্য সম্পূর্ণ নতুন, স্বত্বমুক্ত (copyright-free), সাবলীল ও পেশাদার বাংলা সাংবাদিকতার ভাষায় রি-রাইট করুন।\n\n` +
+    `আপনি 'সংবাদী' বাংলা সংবাদপত্রের একজন জ্যেষ্ঠ বার্তা সম্পাদক। নিচের সংবাদ তথ্য সম্পূর্ণ নতুন, স্বত্বমুক্ত (copyright-free), সাবলীল ও পেশাদার বাংলা সাংবাদিকতার ভাষায় রি-রাইট করুন।\n\n` +
     `কঠোর নিয়মাবলি:\n` +
     `১. কোনো বাক্য বা শিরোনাম হুবহু কপি করবেন না—পুরো প্রতিবেদন নতুন ভাষায় ও নতুন কাঠামোতে সাজান।\n` +
     `২. প্রদত্ত তথ্যের বাইরে কোনো কাল্পনিক উক্তি বা অসত্য সংখ্যা যোগ করবেন না।\n` +
@@ -276,17 +276,17 @@ export async function rewriteAndPrepareNewsPost(
   const cleanTitle = parsed.title.trim().slice(0, 280);
   const cleanExcerpt = (parsed.excerpt || cleanContent.slice(0, 220)).trim().slice(0, 900);
   const cleanCaption = (
-    parsed.imageCaption || `${cleanTitle} — ${matchedCat.name} | দেশকথন`
+    parsed.imageCaption || `${cleanTitle} — ${matchedCat.name} | সংবাদী`
   )
     .trim()
     .slice(0, 350);
   const cleanImageAlt = (
-    parsed.imageAlt || `${cleanTitle} (${matchedCat.name}) — দেশকথন সংবাদচিত্র`
+    parsed.imageAlt || `${cleanTitle} (${matchedCat.name}) — সংবাদী সংবাদচিত্র`
   )
     .trim()
     .slice(0, 220);
   const cleanSeoTitle = (
-    parsed.seoTitle || (cleanTitle.length <= 52 ? `${cleanTitle} | দেশকথন` : cleanTitle)
+    parsed.seoTitle || (cleanTitle.length <= 52 ? `${cleanTitle} | সংবাদী` : cleanTitle)
   )
     .trim()
     .slice(0, 70);

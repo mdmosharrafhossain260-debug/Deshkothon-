@@ -74,6 +74,7 @@ export function LeadCard({ article, onClick }: { article: Article; onClick: () =
           src={article.featuredImage}
           alt={article.imageAlt || article.imageCaption || `${article.title} — ${article.categoryName}`}
           title={article.title}
+          priority
           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-102"
         />
         {article.isBreaking && (

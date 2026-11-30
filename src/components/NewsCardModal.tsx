@@ -24,7 +24,7 @@ export function NewsCardModal({ article, onClose }: NewsCardModalProps) {
     article?.categoryName || ui('বাংলাদেশ', 'Bangladesh')
   );
   const [authorLabel, setAuthorLabel] = useState(
-    article?.authorName || ui('দেশকথন প্রতিনিধি', 'DeshKothon Correspondent')
+    article?.authorName || ui('সংবাদী প্রতিনিধি', 'Sangbadi Correspondent')
   );
   const [ctaText, setCtaText] = useState(ui('বিস্তারিত কমেন্টে', 'Details in Comments'));
   const [overlayOpacity, setOverlayOpacity] = useState(0.7);
@@ -34,7 +34,7 @@ export function NewsCardModal({ article, onClose }: NewsCardModalProps) {
   const [sponsorEnabled, setSponsorEnabled] = useState(false);
   const [sponsorImage, setSponsorImage] = useState('');
   const [sponsorText, setSponsorText] = useState(
-    ui('স্পন্সরড বিজ্ঞাপন · দেশকথন ডিজিটাল', 'Sponsored Ad · DeshKothon Digital')
+    ui('স্পন্সরড বিজ্ঞাপন · সংবাদী ডিজিটাল', 'Sponsored Ad · Sangbadi Digital')
   );
   const [captionCopied, setCaptionCopied] = useState(false);
 
@@ -45,11 +45,11 @@ export function NewsCardModal({ article, onClose }: NewsCardModalProps) {
       setAuthorLabel(
         article.authorName
           ? t(article.authorName)
-          : ui('দেশকথন প্রতিনিধি', 'DeshKothon Correspondent')
+          : ui('সংবাদী প্রতিনিধি', 'Sangbadi Correspondent')
       );
       setCtaText(ui('বিস্তারিত কমেন্টে', 'Details in Comments'));
       setSponsorText(
-        ui('স্পন্সরড বিজ্ঞাপন · দেশকথন ডিজিটাল', 'Sponsored Ad · DeshKothon Digital')
+        ui('স্পন্সরড বিজ্ঞাপন · সংবাদী ডিজিটাল', 'Sponsored Ad · Sangbadi Digital')
       );
     }
   }, [article, lang, ui, t]);
@@ -186,19 +186,24 @@ export function NewsCardModal({ article, onClose }: NewsCardModalProps) {
       ctx.fillRect(0, 0, dims.width, dims.height);
 
       // Brand header emblem
-      ctx.fillStyle = '#E01E26';
+      ctx.fillStyle = '#08338F';
       ctx.beginPath();
       ctx.arc(88, 76, 26, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 28px "Anek Bangla", "Noto Sans Bengali", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(lang !== 'bn' ? 'S' : 'স', 88, 86);
+      ctx.textAlign = 'left';
 
       ctx.fillStyle = '#FFFFFF';
       ctx.font = 'bold 34px "Anek Bangla", "Noto Sans Bengali", sans-serif';
-      const brandFirst = lang !== 'bn' ? 'Desh' : 'দেশ';
-      const brandSecond = lang !== 'bn' ? 'Kothon' : 'কথন';
+      const brandFirst = lang !== 'bn' ? 'Sang' : 'সংবা';
+      const brandSecond = lang !== 'bn' ? 'badi' : 'দী';
       ctx.fillText(brandFirst, 128, 86);
-      const deshW = ctx.measureText(brandFirst).width;
+      const brandFirstW = ctx.measureText(brandFirst).width;
       ctx.fillStyle = '#E01E26';
-      ctx.fillText(brandSecond, 128 + deshW, 86);
+      ctx.fillText(brandSecond, 128 + brandFirstW, 86);
       ctx.fillStyle = '#E2E8F0';
       ctx.font = '16px "Anek Bangla", "Noto Sans Bengali", sans-serif';
       ctx.fillText(
@@ -284,7 +289,7 @@ export function NewsCardModal({ article, onClose }: NewsCardModalProps) {
       ctx.fillStyle = '#fecdd3';
       ctx.font = '600 20px "Anek Bangla", "Noto Sans Bengali", sans-serif';
       ctx.textAlign = 'right';
-      ctx.fillText('deshkothon.com', dims.width - 48, ctaBarY + Math.round(ctaBarH / 2) + 8);
+      ctx.fillText('sangbadi.com', dims.width - 48, ctaBarY + Math.round(ctaBarH / 2) + 8);
       ctx.textAlign = 'left';
 
       // Bottom Sponsor Ad Banner (below "বিস্তারিত কমেন্টে")
@@ -380,7 +385,7 @@ export function NewsCardModal({ article, onClose }: NewsCardModalProps) {
     if (!canvasRef.current) return;
     try {
       const link = document.createElement('a');
-      link.download = `deshkothon-card-${article.slug.slice(0, 24)}.png`;
+      link.download = `sangbadi-card-${article.slug.slice(0, 24)}.png`;
       link.href = canvasRef.current.toDataURL('image/png');
       link.click();
     } catch {

@@ -70,7 +70,8 @@ export function Header({
   const todayBangla = getBanglaCalendarDate(new Date());
   const todayHijri = getIslamicDate(new Date());
   const headerAd = adSlots.find((s) => s.id === 'AD-01' || s.position === 'header_top');
-  const logoSrc = settings.logoUrl || '/footer-logo.png';
+  const logoSrc =
+    settings.logoUrl || '/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png';
 
   useEffect(() => {
     const onResize = () => {
@@ -315,8 +316,8 @@ export function Header({
           const customLabel = cleanAdHeadline(
             headerAd?.adText ? t(headerAd.adText) : '',
             ui(
-              'দেশকথন ডিজিটাল ও প্রিন্ট সংস্করণে বিজ্ঞাপন দিন',
-              'Advertise on DeshKothon Digital & Print Edition'
+              'সংবাদী ডিজিটাল ও প্রিন্ট সংস্করণে বিজ্ঞাপন দিন',
+              'Advertise on Sangbadi Digital & Print Edition'
             )
           );
           const href = sanitizeAdHref(headerAd?.targetUrl || '#contact');
@@ -389,15 +390,16 @@ export function Header({
                     type="button"
                     onClick={() => handleLogoTap(false)}
                     className="group flex items-center text-left focus:outline-none cursor-pointer"
-                    title={`${settings.siteName || ui('দেশকথন', 'DeshKothon')} ${ui('হোমপেজে যান', 'Home')}`}
+                    title={`${settings.siteName || ui('সংবাদী', 'Sangbadi')} ${ui('হোমপেজে যান', 'Home')}`}
                     aria-label={ui('হোমপেজ', 'Home')}
                   >
                     <img
                       src={logoSrc}
-                      alt={settings.siteName || ui('দেশকথন', 'DeshKothon')}
-                      className="h-14 lg:h-[74px] w-auto max-w-[240px] lg:max-w-[300px] object-contain object-left transition-transform duration-200 group-hover:scale-[1.02] dark:drop-shadow-[0_0_1px_rgba(255,255,255,0.45)]"
+                      alt={settings.siteName || ui('সংবাদী', 'Sangbadi')}
+                      className="h-16 lg:h-[88px] w-auto max-w-[280px] lg:max-w-[360px] object-contain object-left transition-transform duration-200 group-hover:scale-[1.02] dark:bg-white dark:px-2.5 dark:py-1 dark:rounded-md"
                       onError={(e) => {
-                        e.currentTarget.src = '/footer-logo.png';
+                        e.currentTarget.src =
+                          '/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png';
                       }}
                     />
                   </button>
@@ -423,15 +425,16 @@ export function Header({
                   type="button"
                   onClick={() => handleLogoTap(false)}
                   className="flex-1 min-w-0 flex items-center justify-center focus:outline-none px-0.5 cursor-pointer"
-                  title={`${settings.siteName || ui('দেশকথন', 'DeshKothon')} ${ui('হোমপেজ', 'Home')}`}
+                  title={`${settings.siteName || ui('সংবাদী', 'Sangbadi')} ${ui('হোমপেজ', 'Home')}`}
                   aria-label={ui('হোমপেজ', 'Home')}
                 >
                   <img
                     src={logoSrc}
-                    alt={settings.siteName || ui('দেশকথন', 'DeshKothon')}
-                    className="h-[68px] sm:h-[76px] w-full max-w-[260px] sm:max-w-[310px] object-contain dark:drop-shadow-[0_0_1px_rgba(255,255,255,0.45)]"
+                    alt={settings.siteName || ui('সংবাদী', 'Sangbadi')}
+                    className="h-[74px] sm:h-[84px] w-full max-w-[280px] sm:max-w-[340px] object-contain dark:bg-white dark:px-2 dark:py-0.5 dark:rounded-md"
                     onError={(e) => {
-                      e.currentTarget.src = '/footer-logo.png';
+                      e.currentTarget.src =
+                        '/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png';
                     }}
                   />
                 </button>
@@ -492,7 +495,7 @@ export function Header({
                       onClick={onToggleSubscribe}
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-bold whitespace-nowrap cursor-pointer shadow-2xs transition-colors border border-rose-800/35 dark:border-rose-500/40 bg-[#cc0000] text-white hover:bg-[#b30000]"
                       aria-label="সাবস্ক্রাইব"
-                      title="দেশকথন সাবস্ক্রাইব করুন"
+                      title="সংবাদী সাবস্ক্রাইব করুন"
                     >
                       <span>সাবস্ক্রাইব</span>
                     </button>
@@ -561,15 +564,16 @@ export function Header({
                 type="button"
                 onClick={() => handleLogoTap(false)}
                 className="flex items-center focus:outline-none cursor-pointer min-w-0"
-                title={`${settings.siteName || ui('দেশকথন', 'DeshKothon')} ${ui('হোমপেজ', 'Home')}`}
+                title={`${settings.siteName || ui('সংবাদী', 'Sangbadi')} ${ui('হোমপেজ', 'Home')}`}
                 aria-label={ui('হোমপেজ', 'Home')}
               >
                 <img
                   src={logoSrc}
-                  alt={settings.siteName || ui('দেশকথন', 'DeshKothon')}
-                  className="h-8 max-w-[125px] w-auto object-contain dark:drop-shadow-[0_0_1px_rgba(255,255,255,0.45)]"
+                  alt={settings.siteName || ui('সংবাদী', 'Sangbadi')}
+                  className="h-9 sm:h-10 max-w-[145px] sm:max-w-[165px] w-auto object-contain dark:bg-white dark:px-1.5 dark:py-0.5 dark:rounded"
                   onError={(e) => {
-                    e.currentTarget.src = '/footer-logo.png';
+                    e.currentTarget.src =
+                      '/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png';
                   }}
                 />
               </button>
@@ -582,7 +586,7 @@ export function Header({
                   onClick={onToggleSubscribe}
                   className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10.5px] font-bold whitespace-nowrap cursor-pointer mr-0.5 transition-colors bg-[#cc0000] hover:bg-[#b30000] text-white"
                   aria-label="সাবস্ক্রাইব"
-                  title="দেশকথন সাবস্ক্রাইব করুন"
+                  title="সংবাদী সাবস্ক্রাইব করুন"
                 >
                   <span>সাবস্ক্রাইব</span>
                 </button>
@@ -670,15 +674,16 @@ export function Header({
                   type="button"
                   onClick={() => handleLogoTap(false)}
                   className="flex items-center py-0.5 px-1 sm:px-1.5 rounded hover:bg-stone-100 dark:hover:bg-stone-800 transition-all shrink-0 group focus:outline-none cursor-pointer"
-                  title={`${settings.siteName || ui('দেশকথন', 'DeshKothon')} ${ui('হোমপেজ', 'Home')}`}
+                  title={`${settings.siteName || ui('সংবাদী', 'Sangbadi')} ${ui('হোমপেজ', 'Home')}`}
                   aria-label={ui('হোমপেজ', 'Home')}
                 >
                   <img
                     src={logoSrc}
-                    alt={settings.siteName || ui('দেশকথন', 'DeshKothon')}
-                    className="max-h-6 sm:max-h-7 lg:max-h-7 max-w-[82px] sm:max-w-[116px] xl:max-w-[120px] w-auto object-contain dark:drop-shadow-[0_0_1px_rgba(255,255,255,0.45)]"
+                    alt={settings.siteName || ui('সংবাদী', 'Sangbadi')}
+                    className="h-8 sm:h-9 lg:h-10 max-w-[110px] sm:max-w-[135px] xl:max-w-[150px] w-auto object-contain dark:bg-white dark:px-1.5 dark:py-0.5 dark:rounded"
                     onError={(e) => {
-                      e.currentTarget.src = '/footer-logo.png';
+                      e.currentTarget.src =
+                        '/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png';
                     }}
                   />
                 </button>
@@ -883,7 +888,7 @@ export function Header({
                   onClick={onToggleSubscribe}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold whitespace-nowrap transition-colors shadow-2xs cursor-pointer bg-[#cc0000] hover:bg-[#b30000] text-white"
                   aria-label="সাবস্ক্রাইব"
-                  title="দেশকথন সাবস্ক্রাইব করুন"
+                  title="সংবাদী সাবস্ক্রাইব করুন"
                 >
                   <span>সাবস্ক্রাইব</span>
                 </button>
@@ -1029,10 +1034,11 @@ export function Header({
                 >
                   <img
                     src={logoSrc}
-                    alt={settings.siteName || ui('দেশকথন', 'DeshKothon')}
-                    className="max-h-12 w-auto object-contain dark:drop-shadow-[0_0_1px_rgba(255,255,255,0.45)]"
+                    alt={settings.siteName || ui('সংবাদী', 'Sangbadi')}
+                    className="h-14 sm:h-16 max-w-[240px] w-auto object-contain dark:bg-white dark:px-2 dark:py-0.5 dark:rounded"
                     onError={(e) => {
-                      e.currentTarget.src = '/footer-logo.png';
+                      e.currentTarget.src =
+                        '/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png';
                     }}
                   />
                 </button>

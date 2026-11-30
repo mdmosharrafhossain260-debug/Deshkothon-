@@ -121,7 +121,7 @@ const PRESET_SLOTS: PresetAdSlotDef[] = [
     sectionBadge: 'প্রবেশ ভিডিও পপআপ',
     keywords: 'video entry overlay popup প্রবেশ ভিডিও অ্যাড',
     adType: 'video',
-    defaultText: 'দেশকথন ডিজিটাল ভিডিও স্পনসরশিপ — আপনার ব্র্যান্ডের ভিডিও বিজ্ঞাপন দেখান সরাসরি প্রথম পাতায়',
+    defaultText: 'সংবাদী ডিজিটাল ভিডিও স্পনসরশিপ — আপনার ব্র্যান্ডের ভিডিও বিজ্ঞাপন দেখান সরাসরি প্রথম পাতায়',
     defaultImage: '',
   },
   {
@@ -132,7 +132,7 @@ const PRESET_SLOTS: PresetAdSlotDef[] = [
     sectionBadge: 'নোটিফিকেশন ১',
     keywords: 'notification 1 notify পপআপ নোটিফিকেশন',
     adType: 'notification',
-    defaultText: 'দেশকথন-এ বিজ্ঞাপন ও স্পনসরশিপের মাধ্যমে আপনার ব্র্যান্ড পৌঁছে দিন লক্ষ পাঠকের কাছে!',
+    defaultText: 'সংবাদী-তে বিজ্ঞাপন ও স্পনসরশিপের মাধ্যমে আপনার ব্র্যান্ড পৌঁছে দিন লক্ষ পাঠকের কাছে!',
     defaultImage: '',
   },
   {
@@ -143,7 +143,7 @@ const PRESET_SLOTS: PresetAdSlotDef[] = [
     sectionBadge: 'নোটিফিকেশন ২',
     keywords: 'notification 2 notify পপআপ নোটিফিকেশন',
     adType: 'notification',
-    defaultText: 'সর্বশেষ ব্রেকিং আপডেট ও বিশেষ কর্পোরেট বিজ্ঞাপনের জন্য দেশকথনের সাথে যুক্ত থাকুন!',
+    defaultText: 'সর্বশেষ ব্রেকিং আপডেট ও বিশেষ কর্পোরেট বিজ্ঞাপনের জন্য সংবাদীর সাথে যুক্ত থাকুন!',
     defaultImage: '',
   },
   {
@@ -553,7 +553,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
   const [artExcerpt, setArtExcerpt] = useState('');
   const [artContent, setArtContent] = useState('');
   const [artImage, setArtImage] = useState('/default-article.png');
-  const [artAuthor, setArtAuthor] = useState('দেশকথন ডেস্ক');
+  const [artAuthor, setArtAuthor] = useState('সংবাদী ডেস্ক');
   const [artStatus, setArtStatus] = useState<'published' | 'draft'>('published');
   const [artIsBreaking, setArtIsBreaking] = useState(false);
   const [artIsFeatured, setArtIsFeatured] = useState(false);
@@ -567,7 +567,10 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
   const [publisherName, setPublisherName] = useState(settings.publisherName);
   const [contactEmail, setContactEmail] = useState(settings.contactEmail);
   const [contactPhone, setContactPhone] = useState(settings.contactPhone);
-  const [logoUrl, setLogoUrl] = useState(settings.logoUrl || '/footer-logo.png');
+  const [logoUrl, setLogoUrl] = useState(
+    settings.logoUrl ||
+      '/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png'
+  );
   const [facebookUrl, setFacebookUrl] = useState(settings.facebookUrl || '');
   const [youtubeUrl, setYoutubeUrl] = useState(settings.youtubeUrl || '');
   const [instagramUrl, setInstagramUrl] = useState(settings.instagramUrl || '');
@@ -618,7 +621,10 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
     setPublisherName(settings.publisherName);
     setContactEmail(settings.contactEmail);
     setContactPhone(settings.contactPhone);
-    setLogoUrl(settings.logoUrl || '/footer-logo.png');
+    setLogoUrl(
+      settings.logoUrl ||
+        '/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png'
+    );
     setFacebookUrl(settings.facebookUrl || '');
     setYoutubeUrl(settings.youtubeUrl || '');
     setInstagramUrl(settings.instagramUrl || '');
@@ -747,7 +753,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
               adType: p.adType || 'banner',
               adNetwork: 'custom',
               priority: idx + 1,
-              adText: p.defaultText || `${p.name} · দেশকথন ডিজিটাল বিজ্ঞাপন`,
+              adText: p.defaultText || `${p.name} · সংবাদী ডিজিটাল বিজ্ঞাপন`,
               imageUrl:
                 p.defaultImage || '/src/assets/images/business_chattogram_port_1795069583082.jpg',
               targetUrl: '#contact',
@@ -776,7 +782,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
               adType: 'banner',
               adNetwork: 'custom',
               priority: byId.size + 1,
-              adText: `${sec.title} · দেশকথন বিজ্ঞাপন`,
+              adText: `${sec.title} · সংবাদী বিজ্ঞাপন`,
               imageUrl: '/src/assets/images/business_chattogram_port_1795069583082.jpg',
               targetUrl: '#contact',
             }
@@ -1067,11 +1073,15 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
         <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
           <div className="inline-flex items-center justify-center bg-white/95 px-4 py-2 rounded shadow-xs border border-stone-200 mb-3">
             <img
-              src={settings.logoUrl || '/footer-logo.png'}
-              alt={settings.siteName || 'দেশকথন'}
-              className="h-12 w-auto object-contain"
+              src={
+                settings.logoUrl ||
+                '/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png'
+              }
+              alt={settings.siteName || 'সংবাদী'}
+              className="h-16 w-auto object-contain"
               onError={(e) => {
-                e.currentTarget.src = '/footer-logo.png';
+                e.currentTarget.src =
+                  '/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png';
               }}
             />
           </div>
@@ -1175,7 +1185,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
     setArtExcerpt('');
     setArtContent('');
     setArtImage('/default-article.png');
-    setArtAuthor('দেশকথন ডেস্ক');
+    setArtAuthor('সংবাদী ডেস্ক');
     setArtStatus('published');
     setArtIsBreaking(false);
     setArtIsFeatured(false);
@@ -1190,7 +1200,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
     setArtExcerpt(art.excerpt || '');
     setArtContent(art.content);
     setArtImage(art.featuredImage || '/default-article.png');
-    setArtAuthor(art.authorName || 'দেশকথন ডেস্ক');
+    setArtAuthor(art.authorName || 'সংবাদী ডেস্ক');
     setArtStatus(art.status === 'draft' ? 'draft' : 'published');
     setArtIsBreaking(Boolean(art.isBreaking));
     setArtIsFeatured(Boolean(art.isFeatured));
@@ -1263,7 +1273,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
         excerpt: artExcerpt.trim() || artContent.trim().slice(0, 200),
         content: artContent.trim(),
         featuredImage: artImage.trim() || '/default-article.png',
-        authorName: artAuthor.trim() || 'দেশকথন ডেস্ক',
+        authorName: artAuthor.trim() || 'সংবাদী ডেস্ক',
         isBreaking: isNewPublish ? true : artIsBreaking,
         isFeatured: artIsFeatured,
         isPinned: artIsPinned,
@@ -1373,7 +1383,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
         desktopCode: '',
         mobileCode: '',
         priority: mergedAds.length + 1,
-        adText: `${newAdName.trim()} · দেশকথন বিজ্ঞাপন`,
+        adText: `${newAdName.trim()} · সংবাদী বিজ্ঞাপন`,
         imageUrl: '/src/assets/images/business_chattogram_port_1795069583082.jpg',
         targetUrl: '#contact',
       });
@@ -1593,11 +1603,15 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
   const paginatedNews = filteredNews.slice((newsPage - 1) * 12, newsPage * 12);
 
   const uniqueMedia = Array.from(
-    new Set(['/default-article.png', '/footer-logo.png', ...articles.map((a) => a.featuredImage).filter(Boolean)])
+    new Set([
+      '/default-article.png',
+      '/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png',
+      ...articles.map((a) => a.featuredImage).filter(Boolean),
+    ])
   );
 
   const dashboardTitle = 'সম্পাদকীয় ড্যাশবোর্ড';
-  const dashboardSubtitle = 'দেশকথন-এর সার্বিক কার্যসম্পাদন, প্রকাশনা সূচক ও রিয়েলটাইম পরিসংখ্যান';
+  const dashboardSubtitle = 'সংবাদী-র সার্বিক কার্যসম্পাদন, প্রকাশনা সূচক ও রিয়েলটাইম পরিসংখ্যান';
 
   return (
     <div className="min-h-screen bg-stone-100 dark:bg-stone-950 flex flex-col md:flex-row text-stone-800 dark:text-stone-200">
@@ -1615,7 +1629,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
           <div className="bg-white p-0.5 rounded-xs inline-flex items-center overflow-hidden max-w-[235px]">
             <img
               src={logoUrl}
-              alt={settings.siteName || 'দেশকথন'}
+              alt={settings.siteName || 'সংবাদী'}
               className="h-11 w-auto max-w-full object-contain block"
             />
           </div>
@@ -1649,7 +1663,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
             <div className="flex-1 min-w-0 bg-white px-1 py-0.5 rounded-xs overflow-hidden flex items-center justify-center shadow-xs">
               <img
                 src={logoUrl}
-                alt={settings.siteName || 'দেশকথন'}
+                alt={settings.siteName || 'সংবাদী'}
                 className="w-full h-auto max-h-[72px] object-contain block"
               />
             </div>

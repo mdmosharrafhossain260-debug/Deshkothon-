@@ -258,7 +258,7 @@ export async function notifySubscribersOfArticle(
   const secure = process.env.SMTP_SECURE === 'true' || port === 465;
   const user = process.env.SMTP_USER!.trim();
   const pass = process.env.SMTP_PASS!.trim();
-  const from = (process.env.SMTP_FROM || `"দেশকথন সংবাদ" <${user}>`).replace(/[\r\n]/g, '');
+  const from = (process.env.SMTP_FROM || `"সংবাদী সংবাদ" <${user}>`).replace(/[\r\n]/g, '');
 
   const transporter = nodemailer.createTransport({
     host,
@@ -267,7 +267,7 @@ export async function notifySubscribersOfArticle(
     auth: { user, pass },
   });
 
-  const cleanBase = safeHttpUrl(appBaseUrl, 'https://deshkothon.vercel.app').replace(/\/+$/, '');
+  const cleanBase = safeHttpUrl(appBaseUrl, 'https://sangbadi.com').replace(/\/+$/, '');
   const articleUrl = `${cleanBase}/article/${encodeURIComponent(article.slug || article.id)}`;
   const safeTitle = article.title.replace(/[\r\n]+/g, ' ').trim();
   const safeExcerpt = (article.excerpt || '').replace(/[\r\n]+/g, ' ').trim();
@@ -289,7 +289,7 @@ export async function notifySubscribersOfArticle(
         <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid #e7e5e4;border-radius:4px;overflow:hidden;">
           <tr>
             <td style="background:#881337;padding:18px 24px;color:#ffffff;">
-              <strong style="font-size:20px;letter-spacing:0.5px;">দেশকথন</strong>
+              <strong style="font-size:20px;letter-spacing:0.5px;">সংবাদী</strong>
               <span style="display:block;font-size:12px;color:#fecdd3;margin-top:4px;">সর্বশেষ ব্রেকিং সংবাদ অ্যালার্ট · ${escapeHtml(safeCategory)}</span>
             </td>
           </tr>
@@ -307,7 +307,7 @@ export async function notifySubscribersOfArticle(
           </tr>
           <tr>
             <td style="padding:16px 24px;background:#fafaf9;border-top:1px solid #e7e5e4;font-size:12px;color:#78716c;">
-              আপনি দেশকথনের লাইভ সংবাদ ইমেইল অ্যালার্টে সাবস্ক্রাইব করেছেন।
+              আপনি সংবাদীর লাইভ সংবাদ ইমেইল অ্যালার্টে সাবস্ক্রাইব করেছেন।
             </td>
           </tr>
         </table>
@@ -317,13 +317,13 @@ export async function notifySubscribersOfArticle(
 </body>
 </html>`;
 
-    const textBody = `দেশকথন — ${safeCategory}\n\n${safeTitle}\n\n${safeExcerpt}\n\nবিস্তারিত পড়ুন: ${articleUrl}`;
+    const textBody = `সংবাদী — ${safeCategory}\n\n${safeTitle}\n\n${safeExcerpt}\n\nবিস্তারিত পড়ুন: ${articleUrl}`;
 
     try {
       await transporter.sendMail({
         from,
         to: sub.email,
-        subject: `[দেশকথন] ${safeTitle.slice(0, 120)}`,
+        subject: `[সংবাদী] ${safeTitle.slice(0, 120)}`,
         text: textBody,
         html: htmlBody,
       });

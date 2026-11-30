@@ -56,7 +56,7 @@ export function buildArticleSharePayload(
   const origin =
     typeof window !== 'undefined' && window.location?.origin
       ? window.location.origin
-      : 'https://deshkothon.vercel.app';
+      : 'https://sangbadi.com';
   const rawUrl =
     rawUrlInput || `${origin}/article/${encodeURIComponent(article.slug || article.id)}`;
 
@@ -65,8 +65,8 @@ export function buildArticleSharePayload(
     ...(Array.isArray(article.tags) ? article.tags : []),
     article.categoryName,
     ...categoryExtras,
-    'দেশকথন',
-    'DeshKothon',
+    'সংবাদী',
+    'Sangbadi',
     'সর্বশেষখবর',
     'BanglaNews',
     'BreakingNews',
@@ -104,7 +104,7 @@ export function buildArticleSharePayload(
     ? lang === 'bn'
       ? `🔴 ব্রেকিং · ${categoryBadge}`
       : `🔴 BREAKING · ${categoryBadge}`
-    : `📰 ${categoryBadge} | ${lang === 'bn' ? 'দেশকথন' : 'DeshKothon'}`;
+    : `📰 ${categoryBadge} | ${lang === 'bn' ? 'সংবাদী' : 'Sangbadi'}`;
 
   const readPrompt =
     lang === 'bn'
@@ -168,7 +168,7 @@ export function buildArticleSharePayload(
     encodedWhatsappText: encodeURIComponent(whatsappText),
     encodedXTweetText: encodeURIComponent(xTweetText),
     encodedPrimaryHashtag: encodeURIComponent(
-      hashtagTokens[0] ? `#${hashtagTokens[0]}` : '#DeshKothon'
+      hashtagTokens[0] ? `#${hashtagTokens[0]}` : '#Sangbadi'
     ),
     encodedTweetHashtags: encodeURIComponent(hashtagTokens.slice(0, 5).join(',')),
   };

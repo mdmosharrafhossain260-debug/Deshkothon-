@@ -82,20 +82,24 @@ export function Footer({
               className="focus:outline-none cursor-pointer flex justify-center lg:justify-start"
             >
               <img
-                src="/footer-logo.png"
-                alt={t(settings.siteName) || ui('দেশকথন', 'DeshKothon')}
+                src={
+                  settings.logoUrl ||
+                  '/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png'
+                }
+                alt={t(settings.siteName) || ui('সংবাদী', 'Sangbadi')}
                 onError={(e) => {
-                  e.currentTarget.src = '/logo-dark.svg';
+                  e.currentTarget.src =
+                    '/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png';
                 }}
-                className="h-20 sm:h-24 lg:h-14 w-auto object-contain mx-auto lg:mx-0"
+                className="h-20 sm:h-24 lg:h-20 w-auto max-w-[280px] sm:max-w-[320px] lg:max-w-[290px] object-contain mx-auto lg:mx-0 bg-white px-3.5 py-2 rounded-md shadow-xs"
               />
             </button>
             <p className="text-xs sm:text-sm text-stone-400 max-w-lg leading-relaxed">
               {settings.siteDescription
                 ? t(settings.siteDescription)
                 : ui(
-                    'দেশকথন - বাংলাদেশের শীর্ষস্থানীয় আধুনিক ও বস্তুনিষ্ঠ বাংলা সংবাদ পোর্টাল। সত্যের সাথে মানুষের কথা।',
-                    "DeshKothon - Bangladesh's leading modern and objective digital news portal. Voice of the people with truth."
+                    'সংবাদী - বাংলাদেশের শীর্ষস্থানীয় আধুনিক ও বস্তুনিষ্ঠ বাংলা সংবাদ পোর্টাল। সত্যের সাথে মানুষের কথা।',
+                    "Sangbadi - Bangladesh's leading modern and objective digital news portal. Voice of the people with truth."
                   )}
             </p>
             <div className="text-xs text-stone-400 space-y-1 pt-1">
@@ -201,8 +205,8 @@ export function Footer({
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>
                   {ui(
-                    'ধন্যবাদ! দেশকথনের নিউজলেটার তালিকায় আপনার ইমেইল যুক্ত হয়েছে।',
-                    'Thank you! Your email has been added to the DeshKothon newsletter.'
+                    'ধন্যবাদ! সংবাদীর নিউজলেটার তালিকায় আপনার ইমেইল যুক্ত হয়েছে।',
+                    'Thank you! Your email has been added to the Sangbadi newsletter.'
                   )}
                 </span>
               </div>
@@ -547,8 +551,8 @@ export function Footer({
               {ui('প্রকাশক:', 'Publisher:')} {t(settings.publisherName)}
             </p>
             <p className="mt-1">
-              © {new Date().getFullYear()} {t(settings.siteName) || ui('দেশকথন', 'DeshKothon')} (
-              {settings.siteNameEn || 'DeshKothon'}).{' '}
+              © {new Date().getFullYear()} {t(settings.siteName) || ui('সংবাদী', 'Sangbadi')} (
+              {settings.siteNameEn || 'Sangbadi'}).{' '}
               {ui(
                 'সর্বস্বত্ব সংরক্ষিত। অনুমতি ছাড়া লেখা বা ছবি পুনর্ব্যবহার নিষিদ্ধ।',
                 'All rights reserved. Reproduction of articles or photos without permission is prohibited.'

@@ -527,13 +527,34 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   }, [authReady, user, isAdmin]);
 
   const articles = useMemo(() => {
+    const cleanBn = (v?: string) =>
+      v
+        ? v
+            .replace(/দেশের কথার/g, 'সংবাদীর')
+            .replace(/দেশের কথা/g, 'সংবাদী')
+            .replace(/দেশকথনের/g, 'সংবাদীর')
+            .replace(/দেশকথন-এর/g, 'সংবাদী-র')
+            .replace(/দেশকথন-এ/g, 'সংবাদী-তে')
+            .replace(/দেশকথন/g, 'সংবাদী')
+            .replace(/deshkothon\.com|desherkotha\.com/gi, 'sangbadi.com')
+            .replace(/DeshKothon|Deshkothon/gi, 'সংবাদী')
+        : v;
+
     const byId = new Map<string, Article>();
     INITIAL_ARTICLES.forEach((a) => byId.set(a.id, a));
     publishedRemoteArticles.forEach((a) => {
-      if (a.status === 'published') {
-        byId.set(a.id, a);
-      } else if (isAdmin) {
-        byId.set(a.id, a);
+      if (a.status === 'published' || isAdmin) {
+        byId.set(a.id, {
+          ...a,
+          authorName: cleanBn(a.authorName) || a.authorName,
+          imageCaption: cleanBn(a.imageCaption),
+          imageAlt: cleanBn(a.imageAlt),
+          seoTitle: cleanBn(a.seoTitle),
+          seoDescription: cleanBn(a.seoDescription),
+          tags: Array.isArray(a.tags)
+            ? a.tags.map((t) => cleanBn(t) || t).filter(Boolean)
+            : a.tags,
+        });
       }
     });
     return Array.from(byId.values()).sort(
@@ -550,11 +571,79 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   }, [remoteAdSlots]);
 
   const settings = useMemo(() => {
-    return {
+    const raw = remoteSettings || {};
+    const normalizeBrandBn = (val?: string) =>
+      val
+        ? val
+            .replace(/দেশের কথার/g, 'সংবাদীর')
+            .replace(/দেশের কথা/g, 'সংবাদী')
+            .replace(/দেশকথনের/g, 'সংবাদীর')
+            .replace(/দেশকথন-এর/g, 'সংবাদী-র')
+            .replace(/দেশকথন-এ/g, 'সংবাদী-তে')
+            .replace(/দেশকথন/g, 'সংবাদী')
+            .replace(/deshkothon\.com|desherkotha\.com/gi, 'sangbadi.com')
+            .replace(/DeshKothon|Deshkothon|Desher\s*Kotha/gi, 'Sangbadi')
+        : val;
+    const normalizeBrandEn = (val?: string) =>
+      val ? val.replace(/DeshKothon|Deshkothon|Desher\s*Kotha/gi, 'Sangbadi') : val;
+
+    const merged: SiteSettings = {
       ...INITIAL_SETTINGS,
       affiliatesEnabled: true,
-      ...(remoteSettings || {}),
+      ...raw,
     };
+
+    const cleanedSiteName = normalizeBrandBn(merged.siteName)
+      ?.replace(/\bসংবাদী\s*[-–|]\s*Sangbadi\b/gi, 'সংবাদী')
+      .trim();
+    if (!cleanedSiteName || /^(দেশকথন|দেশের কথা|sangbadi)$/i.test(cleanedSiteName)) {
+      merged.siteName = 'সংবাদী';
+    } else {
+      merged.siteName = cleanedSiteName;
+    }
+
+    if (!merged.siteNameEn || /^(deshkothon)$/i.test(merged.siteNameEn.trim())) {
+      merged.siteNameEn = 'Sangbadi';
+    } else {
+      merged.siteNameEn = normalizeBrandEn(merged.siteNameEn) || 'Sangbadi';
+    }
+
+    merged.tagline = normalizeBrandBn(merged.tagline) || INITIAL_SETTINGS.tagline;
+    merged.headerNoticeText =
+      normalizeBrandBn(merged.headerNoticeText) || INITIAL_SETTINGS.headerNoticeText;
+    merged.siteDescription =
+      normalizeBrandBn(merged.siteDescription) || INITIAL_SETTINGS.siteDescription;
+    merged.publisherName =
+      normalizeBrandBn(merged.publisherName) || INITIAL_SETTINGS.publisherName;
+
+    if (
+      !merged.contactEmail ||
+      /deshkothon|desherkotha/i.test(merged.contactEmail)
+    ) {
+      merged.contactEmail = 'contact@sangbadi.com';
+    }
+
+    if (
+      !merged.logoUrl ||
+      merged.logoUrl === '/footer-logo.png' ||
+      merged.logoUrl === '/logo.png' ||
+      merged.logoUrl === '/logo.svg' ||
+      merged.logoUrl === '/logo-dark.svg'
+    ) {
+      merged.logoUrl =
+        '/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png';
+    }
+
+    if (
+      !merged.faviconUrl ||
+      merged.faviconUrl === '/favicon.png' ||
+      merged.faviconUrl === '/favicon.svg'
+    ) {
+      merged.faviconUrl =
+        '/assets/aistudio/Bengali_News_Globe_Emblem__1__3ee19f52.png';
+    }
+
+    return merged;
   }, [remoteSettings]);
 
   const affiliateLinks = useMemo(() => {
@@ -823,10 +912,10 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       content: clampStr(input.content, 30000),
       featuredImage: clampStr(input.featuredImage || '/default-article.png', 500),
       imageCaption: clampStr(seoEnriched.imageCaption, 400),
-      imagePhotographer: clampStr(input.imagePhotographer || 'দেশকথন ডেস্ক', 120),
+      imagePhotographer: clampStr(input.imagePhotographer || 'সংবাদী ডেস্ক', 120),
       categoryId: clampStr(cat.id, 64),
       categoryName: clampStr(input.categoryName || cat.name, 120),
-      authorName: clampStr(input.authorName || userAccount?.displayName || 'দেশকথন ডেস্ক', 120),
+      authorName: clampStr(input.authorName || userAccount?.displayName || 'সংবাদী ডেস্ক', 120),
       authorDesignation: clampStr(input.authorDesignation || 'নিজস্ব প্রতিবেদক', 120),
       publishedAt: clampStr(nowIso, 60),
       status: input.status === 'draft' ? 'draft' : 'published',
@@ -944,12 +1033,20 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     const path = 'settings/site';
     const merged = { ...settings, ...next };
     const payload = {
-      siteName: clampStr(merged.siteName || 'দেশকথন', 120),
-      siteNameEn: clampStr(merged.siteNameEn || 'DeshKothon', 120),
+      siteName: clampStr(merged.siteName || 'সংবাদী', 120),
+      siteNameEn: clampStr(merged.siteNameEn || 'Sangbadi', 120),
       tagline: clampStr(merged.tagline || 'সত্যের সাথে মানুষের কথা', 200),
       siteDescription: clampStr(merged.siteDescription, 600),
-      logoUrl: clampStr(merged.logoUrl || '/footer-logo.png', 500),
-      faviconUrl: clampStr(merged.faviconUrl || '/favicon.png', 500),
+      logoUrl: clampStr(
+        merged.logoUrl ||
+          '/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png',
+        500
+      ),
+      faviconUrl: clampStr(
+        merged.faviconUrl ||
+          '/assets/aistudio/Bengali_News_Globe_Emblem__1__3ee19f52.png',
+        500
+      ),
       epaperPrice: clampStr(merged.epaperPrice, 60),
       epaperEdition: clampStr(merged.epaperEdition, 100),
       editorName: clampStr(merged.editorName, 120),

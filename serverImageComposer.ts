@@ -37,7 +37,7 @@ export interface EditorialVisualSpec {
 }
 
 function buildSeoFilePrefix(rawSlug: string | undefined, queries: string[]): string {
-  const candidate = (rawSlug || queries[0] || 'deshkothon-news')
+  const candidate = (rawSlug || queries[0] || 'sangbadi-news')
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, ' ')
     .trim()
@@ -45,7 +45,7 @@ function buildSeoFilePrefix(rawSlug: string | undefined, queries: string[]): str
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 48);
-  return candidate && /^[a-z0-9-]+$/.test(candidate) ? candidate : 'deshkothon-news';
+  return candidate && /^[a-z0-9-]+$/.test(candidate) ? candidate : 'sangbadi-news';
 }
 
 interface Palette {
@@ -60,7 +60,7 @@ interface Palette {
 }
 
 const WIKIMEDIA_USER_AGENT =
-  'DeshKothonNewsPortal/1.0 (https://deshkothon.com; editorial@deshkothon.com)';
+  'SangbadiNewsPortal/1.0 (https://sangbadi.com; editorial@sangbadi.com)';
 const MAX_DOWNLOAD_BYTES = 5 * 1024 * 1024;
 const USED_LEDGER_FILENAME = '.used-media.json';
 const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
@@ -216,7 +216,7 @@ async function tryFetchUnusedWikimediaPhoto(
       const apiUrl =
         'https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=15&gsrsearch=' +
         encodeURIComponent(`${q} filetype:bitmap`) +
-        '&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=1200&format=json';
+        '&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=760&format=json';
 
       const safeApiUrl = await assertSafeExternalUrl(apiUrl);
       const res = await fetch(safeApiUrl.toString(), {
@@ -589,7 +589,7 @@ export async function composeEditorialImage(spec: EditorialVisualSpec): Promise<
   ${buildSceneMotif(spec.sceneType, palette, seedBytes)}
   <rect x="44" y="42" width="14" height="42" rx="3" fill="${palette.accent}" />
   <text x="72" y="70" fill="#ffffff" fill-opacity="0.94" font-family="'Noto Sans Bengali', 'Hind Siliguri', sans-serif" font-size="26" font-weight="700">${safeCategory}</text>
-  <text x="1156" y="642" text-anchor="end" fill="#ffffff" fill-opacity="0.55" font-family="sans-serif" font-size="16" font-weight="600">DESHKOTHON EDITORIAL GRAPHIC</text>
+  <text x="1156" y="642" text-anchor="end" fill="#ffffff" fill-opacity="0.55" font-family="sans-serif" font-size="16" font-weight="600">SANGBADI EDITORIAL GRAPHIC</text>
 </svg>`;
 
   const filename = `${seoPrefix}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}.svg`;
@@ -602,6 +602,6 @@ export async function composeEditorialImage(spec: EditorialVisualSpec): Promise<
   return {
     filename,
     publicPath: `/generated-media/${filename}`,
-    photographer: 'দেশকথন গ্রাফিক্স ডেস্ক',
+    photographer: 'সংবাদী গ্রাফিক্স ডেস্ক',
   };
 }

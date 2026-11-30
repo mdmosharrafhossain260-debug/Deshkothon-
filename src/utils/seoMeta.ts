@@ -99,7 +99,7 @@ export function autoEnrichArticleSeo(input: {
 
   // 3. SEO Title (30-65 chars)
   const seoTitle =
-    title.length <= 52 ? `${title} | দেশকথন` : title.slice(0, 70);
+    title.length <= 52 ? `${title} | সংবাদী` : title.slice(0, 70);
 
   // 4. Auto keyword tags (preserve existing + extract top topic keywords)
   const existingTags = Array.isArray(input.tags)
@@ -118,17 +118,17 @@ export function autoEnrichArticleSeo(input: {
     tagSet.add(word);
   }
   if (tagSet.size < 4) tagSet.add('বাংলাদেশ');
-  if (tagSet.size < 5) tagSet.add('দেশকথন');
+  if (tagSet.size < 5) tagSet.add('সংবাদী');
   const tags = Array.from(tagSet).slice(0, 8);
 
   // 5. Descriptive Picture / Image SEO Caption & Alt
   const rawCaption = (input.imageCaption || '').trim();
   const imageCaption = rawCaption
     ? rawCaption.slice(0, 380)
-    : `${title} — ${categoryName} | দেশকথন সংবাদচিত্র`.slice(0, 380);
+    : `${title} — ${categoryName} | সংবাদী সংবাদচিত্র`.slice(0, 380);
   const imageAlt = rawCaption && rawCaption !== title
     ? `${rawCaption} | ${title}`.slice(0, 220)
-    : `${title} (${categoryName}) — দেশকথন`.slice(0, 220);
+    : `${title} (${categoryName}) — সংবাদী`.slice(0, 220);
 
   return {
     slug,
@@ -182,6 +182,174 @@ function toAbsoluteUrl(rawUrl: string, origin: string): string {
   return `${origin}${cleanPath}`;
 }
 
+function sanitizeBrandForSeo(raw: string, isEn: boolean): string {
+  if (!raw) return '';
+  let out = raw
+    .replace(/দেশের কথার/g, 'সংবাদীর')
+    .replace(/দেশের কথা/g, 'সংবাদী')
+    .replace(/দেশকথনের/g, 'সংবাদীর')
+    .replace(/দেশকথন-এর/g, 'সংবাদী-র')
+    .replace(/দেশকথন-এ/g, 'সংবাদী-তে')
+    .replace(/দেশকথন/g, 'সংবাদী')
+    .replace(/deshkothon\.com|desherkotha\.com/gi, 'sangbadi.com')
+    .replace(/DeshKothon|Deshkothon|Desher\s*Kotha/gi, isEn ? 'Sangbadi' : 'সংবাদী');
+  if (!isEn) {
+    out = out.replace(/\bসংবাদী\s*[-–|]\s*Sangbadi\b/gi, 'সংবাদী');
+  }
+  return out;
+}
+
+const ROUTE_SEO_COPY: Partial<
+  Record<
+    PageRoute,
+    {
+      bnTitle: string;
+      enTitle: string;
+      bnDesc: string;
+      enDesc: string;
+      bnKeywords: string[];
+      enKeywords: string[];
+    }
+  >
+> = {
+  latest: {
+    bnTitle: 'সর্বশেষ সংবাদ',
+    enTitle: 'Latest News',
+    bnDesc: 'সংবাদী-তে দেখুন বাংলাদেশ ও বিশ্বের সর্বশেষ তাৎক্ষণিক সংবাদ, আপডেট ও বিশেষ প্রতিবেদন।',
+    enDesc: 'Read the latest breaking news, updates, and special reports from Bangladesh and around the world on Sangbadi.',
+    bnKeywords: ['সর্বশেষ সংবাদ', 'তাৎক্ষণিক খবর', 'বাংলাদেশ'],
+    enKeywords: ['Latest News', 'Bangladesh News', 'Live Updates'],
+  },
+  breaking: {
+    bnTitle: 'ব্রেকিং নিউজ',
+    enTitle: 'Breaking News',
+    bnDesc: 'এই মুহূর্তের সবচেয়ে গুরুত্বপূর্ণ ও ব্রেকিং নিউজ সবার আগে পড়ুন সংবাদী-তে।',
+    enDesc: 'Stay ahead with breaking news alerts and urgent top stories on Sangbadi.',
+    bnKeywords: ['ব্রেকিং নিউজ', 'জরুরি খবর', 'লাইভ আপডেট'],
+    enKeywords: ['Breaking News', 'Top Alerts', 'Live News'],
+  },
+  search: {
+    bnTitle: 'সংবাদ অনুসন্ধান',
+    enTitle: 'Search News',
+    bnDesc: 'সংবাদী আর্কাইভ থেকে যেকোনো সংবাদ, বিষয়, প্রতিবেদক বা কিওয়ার্ড দিয়ে দ্রুত খুঁজে নিন।',
+    enDesc: 'Search Sangbadi archives for articles, topics, reporters, and breaking stories.',
+    bnKeywords: ['সংবাদ অনুসন্ধান', 'খবর খুঁজুন', 'আর্কাইভ'],
+    enKeywords: ['Search News', 'News Archive', 'Sangbadi Search'],
+  },
+  epaper: {
+    bnTitle: 'ই-পেপার',
+    enTitle: 'E-Paper',
+    bnDesc: 'সংবাদী দৈনিক ই-পেপার ও ডিজিটাল সংস্করণ পড়ুন এবং যেকোনো সংবাদ কাটিং করে শেয়ার করুন।',
+    enDesc: 'Read the daily Sangbadi E-Paper digital edition and clip articles easily.',
+    bnKeywords: ['সংবাদী ই-পেপার', 'ডিজিটাল পত্রিকা', 'আজকের পত্রিকা'],
+    enKeywords: ['Sangbadi E-Paper', 'Digital Newspaper', 'Today Paper'],
+  },
+  'photo-gallery': {
+    bnTitle: 'ছবি ঘর',
+    enTitle: 'Photo Gallery',
+    bnDesc: 'দেশ-বিদেশের আলোচিত ঘটনা ও বিশেষ মুহূর্তের সংবাদচিত্র দেখুন সংবাদী ছবি ঘরে।',
+    enDesc: 'Explore curated photojournalism and visual stories from Bangladesh and beyond on Sangbadi.',
+    bnKeywords: ['ছবি ঘর', 'সংবাদচিত্র', 'ফটো গ্যালারি'],
+    enKeywords: ['Photo Gallery', 'Photojournalism', 'News Photos'],
+  },
+  video: {
+    bnTitle: 'ভিডিও সংবাদ',
+    enTitle: 'Video News',
+    bnDesc: 'সংবাদী ভিডিও গ্যালারিতে দেখুন সমসাময়িক বিশ্লেষণ, প্রতিবেদন ও সরাসরি সংবাদ ভিডিও।',
+    enDesc: 'Watch video reports, interviews, and news analysis on Sangbadi.',
+    bnKeywords: ['ভিডিও সংবাদ', 'লাইভ ভিডিও', 'প্রতিবেদন'],
+    enKeywords: ['Video News', 'News Videos', 'Special Video Reports'],
+  },
+  opinion: {
+    bnTitle: 'মতামত ও কলাম',
+    enTitle: 'Opinion & Columns',
+    bnDesc: 'সমসাময়িক রাজনীতি, সমাজ ও অর্থনীতি নিয়ে বিশ্লেষণধর্মী কলাম ও সম্পাদকীয় পড়ুন সংবাদী-তে।',
+    enDesc: 'Read insightful editorials, columns, and expert opinions on Sangbadi.',
+    bnKeywords: ['মতামত', 'সম্পাদকীয়', 'কলাম'],
+    enKeywords: ['Opinion', 'Editorial', 'Columns'],
+  },
+  jobs: {
+    bnTitle: 'চাকরি ও ক্যারিয়ার',
+    enTitle: 'Jobs & Career',
+    bnDesc: 'সরকারি-বেসরকারি চাকরির বিজ্ঞপ্তি, ক্যারিয়ার গাইডলাইন ও নিয়োগ সংবাদ দেখুন সংবাদী-তে।',
+    enDesc: 'Latest job circulars, career advice, and recruitment updates on Sangbadi.',
+    bnKeywords: ['চাকরির খবর', 'ক্যারিয়ার', 'নিয়োগ বিজ্ঞপ্তি'],
+    enKeywords: ['Jobs', 'Career', 'Recruitment Bangladesh'],
+  },
+  special: {
+    bnTitle: 'বিশেষ প্রতিবেদন',
+    enTitle: 'Special Reports',
+    bnDesc: 'গভীর অনুসন্ধানী ও তথ্যভিত্তিক বিশেষ প্রতিবেদন পড়ুন সংবাদী পোর্টালে।',
+    enDesc: 'In-depth investigative journalism and special reports on Sangbadi.',
+    bnKeywords: ['বিশেষ প্রতিবেদন', 'অনুসন্ধান', 'ফিচার'],
+    enKeywords: ['Special Reports', 'Investigative News', 'Features'],
+  },
+  about: {
+    bnTitle: 'আমাদের সম্পর্কে',
+    enTitle: 'About Us',
+    bnDesc: 'সংবাদী বাংলা সংবাদ পোর্টালের লক্ষ্য, সম্পাদকীয় নীতি ও টিম সম্পর্কে বিস্তারিত জানুন।',
+    enDesc: 'Learn about Sangbadi, our editorial mission, team, and commitment to objective journalism.',
+    bnKeywords: ['সংবাদী পরিচিতি', 'আমাদের সম্পর্কে'],
+    enKeywords: ['About Sangbadi', 'Editorial Mission'],
+  },
+  contact: {
+    bnTitle: 'যোগাযোগ',
+    enTitle: 'Contact Us',
+    bnDesc: 'সংবাদী বার্তাকক্ষ, বিজ্ঞাপন বিভাগ ও পাঠক সেবার সাথে যোগাযোগের ঠিকানা ও মাধ্যম।',
+    enDesc: 'Contact the Sangbadi newsroom, editorial desk, and advertising team.',
+    bnKeywords: ['যোগাযোগ', 'সংবাদী অফিস', 'বার্তাকক্ষ'],
+    enKeywords: ['Contact Sangbadi', 'Newsroom Contact'],
+  },
+  'editorial-policy': {
+    bnTitle: 'সম্পাদকীয় নীতিমালা',
+    enTitle: 'Editorial Policy',
+    bnDesc: 'বস্তুনিষ্ঠ, নিরপেক্ষ ও দায়িত্বশীল সাংবাদিকতার প্রতি সংবাদী-র সম্পাদকীয় নীতিমালা।',
+    enDesc: 'Read Sangbadi editorial standards and commitment to accurate, unbiased journalism.',
+    bnKeywords: ['সম্পাদকীয় নীতিমালা', 'সাংবাদিকতা নীতি'],
+    enKeywords: ['Editorial Policy', 'Journalism Standards'],
+  },
+  'corrections-policy': {
+    bnTitle: 'সংশোধনী নীতিমালা',
+    enTitle: 'Corrections Policy',
+    bnDesc: 'তথ্যগত ত্রুটি সংশোধন ও স্বচ্ছতা বজায় রাখতে সংবাদী-র সংশোধনী নীতিমালা।',
+    enDesc: 'Learn how Sangbadi handles factual corrections and editorial transparency.',
+    bnKeywords: ['সংশোধনী নীতিমালা', 'তথ্য যাচাই'],
+    enKeywords: ['Corrections Policy', 'Fact Checking'],
+  },
+  'privacy-policy': {
+    bnTitle: 'গোপনীয়তা নীতি',
+    enTitle: 'Privacy Policy',
+    bnDesc: 'পাঠকদের তথ্যের নিরাপত্তা ও গোপনীয়তা রক্ষায় সংবাদী-র নীতিমালা।',
+    enDesc: 'Read the Sangbadi Privacy Policy explaining how reader data is protected.',
+    bnKeywords: ['গোপনীয়তা নীতি', 'তথ্য সুরক্ষা'],
+    enKeywords: ['Privacy Policy', 'Data Protection'],
+  },
+  terms: {
+    bnTitle: 'ব্যবহারের শর্তাবলি',
+    enTitle: 'Terms of Use',
+    bnDesc: 'সংবাদী ওয়েবসাইট ও ডিজিটাল সেবা ব্যবহারের নিয়মাবলি ও শর্তসমূহ।',
+    enDesc: 'Terms and conditions for using Sangbadi digital news services.',
+    bnKeywords: ['ব্যবহারের শর্তাবলি', 'নিয়মাবলি'],
+    enKeywords: ['Terms of Use', 'Service Terms'],
+  },
+  'ad-policy': {
+    bnTitle: 'বিজ্ঞাপন নীতিমালা',
+    enTitle: 'Advertising Policy',
+    bnDesc: 'সংবাদী-তে বিজ্ঞাপন ও স্পন্সরড কন্টেন্ট প্রকাশের নীতিমালা ও নির্দেশনা।',
+    enDesc: 'Guidelines and policies for advertising and sponsored content on Sangbadi.',
+    bnKeywords: ['বিজ্ঞাপন নীতিমালা', 'স্পন্সরশিপ'],
+    enKeywords: ['Advertising Policy', 'Sponsored Content'],
+  },
+  admin: {
+    bnTitle: 'অ্যাডমিন প্যানেল',
+    enTitle: 'Admin Console',
+    bnDesc: 'সংবাদী সম্পাদকীয় নিয়ন্ত্রণ ও প্রকাশনা ব্যবস্থাপনা কনসোল।',
+    enDesc: 'Sangbadi editorial management and publishing console.',
+    bnKeywords: ['সংবাদী অ্যাডমিন'],
+    enKeywords: ['Sangbadi Admin'],
+  },
+};
+
 export function applyPageSeoMeta(params: {
   route: PageRoute;
   lang: string;
@@ -192,20 +360,40 @@ export function applyPageSeoMeta(params: {
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
 
   const { route, lang, article, category, settings } = params;
+  const isEn = lang !== 'bn';
   const origin = window.location.origin;
   const canonicalUrl = `${origin}${window.location.pathname}`;
-  const siteName =
-    lang !== 'bn'
-      ? settings.siteNameEn || 'DeshKothon'
-      : settings.siteName || 'দেশকথন';
-  const defaultTagline =
-    lang !== 'bn'
-      ? settings.tagline || 'Truth with the People'
-      : settings.tagline || 'সত্যের সাথে মানুষের কথা';
-  const defaultDesc =
-    settings.siteDescription ||
-    'দেশকথন - বাংলাদেশের শীর্ষস্থানীয় আধুনিক ও বস্তুনিষ্ঠ বাংলা সংবাদ পোর্টাল।';
+  document.documentElement.lang = lang === 'bn' ? 'bn' : lang;
 
+  const rawSiteName = isEn
+    ? settings.siteNameEn || 'Sangbadi'
+    : settings.siteName || 'সংবাদী';
+  const siteName = sanitizeBrandForSeo(rawSiteName, isEn) || (isEn ? 'Sangbadi' : 'সংবাদী');
+
+  const defaultTagline =
+    sanitizeBrandForSeo(
+      settings.tagline || (isEn ? 'Truth with the People' : 'সত্যের সাথে মানুষের কথা'),
+      isEn
+    ) || (isEn ? 'Truth with the People' : 'সত্যের সাথে মানুষের কথা');
+
+  const defaultDesc =
+    sanitizeBrandForSeo(
+      settings.siteDescription ||
+        (isEn
+          ? "Sangbadi - Bangladesh's leading modern and objective digital news portal. Latest national, international, politics, business & sports news."
+          : 'সংবাদী - বাংলাদেশের শীর্ষস্থানীয় আধুনিক ও বস্তুনিষ্ঠ বাংলা সংবাদ পোর্টাল। সর্বশেষ জাতীয়, আন্তর্জাতিক, রাজনীতি, অর্থনীতি ও খেলাধুলার খবর।'),
+      isEn
+    );
+
+  const ogLogoUrl = toAbsoluteUrl(
+    settings.logoUrl || '/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png',
+    origin
+  );
+
+  upsertMetaTag('name', 'application-name', siteName);
+  upsertMetaTag('name', 'apple-mobile-web-app-title', siteName);
+  upsertMetaTag('name', 'author', `${siteName} (${isEn ? 'সংবাদী' : 'Sangbadi'})`);
+  upsertMetaTag('name', 'twitter:site', '@sangbadi');
   upsertMetaTag(
     'name',
     'robots',
@@ -215,19 +403,33 @@ export function applyPageSeoMeta(params: {
   );
 
   if (route === 'article' && article) {
-    const pageTitle = article.seoTitle || `${article.title} | ${siteName}`;
-    const descSource = article.seoDescription || article.excerpt || article.content || defaultDesc;
+    const cleanTitle = sanitizeBrandForSeo(article.title, isEn);
+    const cleanSeoTitle = article.seoTitle ? sanitizeBrandForSeo(article.seoTitle, isEn) : '';
+    const pageTitle = cleanSeoTitle
+      ? cleanSeoTitle.includes(siteName)
+        ? cleanSeoTitle
+        : `${cleanSeoTitle} | ${siteName}`
+      : `${cleanTitle} | ${siteName}`;
+    const descSource = sanitizeBrandForSeo(
+      article.seoDescription || article.excerpt || article.content || defaultDesc,
+      isEn
+    );
     const pageDesc = descSource.replace(/\s+/g, ' ').trim().slice(0, 160);
     const imageUrl = toAbsoluteUrl(article.featuredImage, origin);
-    const imageAlt =
-      article.imageAlt || article.imageCaption || `${article.title} — ${article.categoryName}`;
-    const keywords = [
-      article.categoryName,
-      ...(Array.isArray(article.tags) ? article.tags : []),
-      siteName,
-    ]
-      .filter(Boolean)
-      .join(', ');
+    const imageAlt = sanitizeBrandForSeo(
+      article.imageAlt || article.imageCaption || `${cleanTitle} — ${article.categoryName} | ${siteName}`,
+      isEn
+    );
+    const keywords = Array.from(
+      new Set(
+        [
+          article.categoryName,
+          ...(Array.isArray(article.tags) ? article.tags.map((t) => sanitizeBrandForSeo(t, isEn)) : []),
+          siteName,
+          isEn ? 'সংবাদী' : 'Sangbadi',
+        ].filter(Boolean)
+      )
+    ).join(', ');
 
     document.title = pageTitle;
     upsertCanonical(canonicalUrl);
@@ -253,7 +455,7 @@ export function applyPageSeoMeta(params: {
       {
         '@context': 'https://schema.org',
         '@type': 'NewsArticle',
-        headline: article.title.slice(0, 110),
+        headline: cleanTitle.slice(0, 110),
         alternativeHeadline: article.subTitle || undefined,
         description: pageDesc,
         url: canonicalUrl,
@@ -268,15 +470,16 @@ export function applyPageSeoMeta(params: {
         inLanguage: lang === 'bn' ? 'bn-BD' : lang,
         author: {
           '@type': 'Person',
-          name: article.authorName || `${siteName} ডেস্ক`,
+          name: sanitizeBrandForSeo(article.authorName || `${siteName} ডেস্ক`, isEn),
         },
         publisher: {
           '@type': 'NewsMediaOrganization',
           name: siteName,
+          alternateName: isEn ? 'সংবাদী' : 'Sangbadi',
           url: origin,
           logo: {
             '@type': 'ImageObject',
-            url: toAbsoluteUrl(settings.logoUrl || '/footer-logo.png', origin),
+            url: ogLogoUrl,
           },
         },
         image: {
@@ -307,7 +510,7 @@ export function applyPageSeoMeta(params: {
           {
             '@type': 'ListItem',
             position: 3,
-            name: article.title,
+            name: cleanTitle,
             item: canonicalUrl,
           },
         ],
@@ -316,24 +519,39 @@ export function applyPageSeoMeta(params: {
     return;
   }
 
+  const routeMeta = ROUTE_SEO_COPY[route];
   const pageTitle =
     route === 'category' && category
       ? `${category.name} | ${siteName}`
-      : route === 'latest'
-        ? `${lang !== 'bn' ? 'Latest News' : 'সর্বশেষ সংবাদ'} | ${siteName}`
-        : route === 'breaking'
-          ? `${lang !== 'bn' ? 'Breaking News' : 'ব্রেকিং নিউজ'} | ${siteName}`
-          : `${siteName} | ${defaultTagline}`;
+      : routeMeta
+        ? `${isEn ? routeMeta.enTitle : routeMeta.bnTitle} | ${siteName}`
+        : `${siteName} | ${defaultTagline}`;
 
   const pageDesc =
     route === 'category' && category?.description
-      ? category.description
-      : defaultDesc.slice(0, 160);
+      ? sanitizeBrandForSeo(category.description, isEn).slice(0, 160)
+      : routeMeta
+        ? (isEn ? routeMeta.enDesc : routeMeta.bnDesc).slice(0, 160)
+        : defaultDesc.slice(0, 160);
+
+  const pageKeywords = Array.from(
+    new Set([
+      siteName,
+      isEn ? 'সংবাদী' : 'Sangbadi',
+      ...(category?.name ? [category.name] : []),
+      ...(routeMeta ? (isEn ? routeMeta.enKeywords : routeMeta.bnKeywords) : []),
+      isEn
+        ? 'Bangladesh News, Bengali News Portal, Breaking News, E-Paper'
+        : 'বাংলা সংবাদ, বাংলাদেশের খবর, সর্বশেষ সংবাদ, ব্রেকিং নিউজ, ই-পেপার',
+    ])
+  ).join(', ');
+
   const logoImage = toAbsoluteUrl('/default-article.png', origin);
 
   document.title = pageTitle;
   upsertCanonical(canonicalUrl);
   upsertMetaTag('name', 'description', pageDesc);
+  upsertMetaTag('name', 'keywords', pageKeywords);
   upsertMetaTag('property', 'og:type', 'website');
   upsertMetaTag('property', 'og:title', pageTitle);
   upsertMetaTag('property', 'og:description', pageDesc);
@@ -346,29 +564,69 @@ export function applyPageSeoMeta(params: {
   upsertMetaTag('name', 'twitter:description', pageDesc);
   upsertMetaTag('name', 'twitter:image', logoImage);
 
-  upsertJsonLd([
+  const jsonLdNodes: Record<string, unknown>[] = [
     {
       '@context': 'https://schema.org',
       '@type': 'NewsMediaOrganization',
       name: siteName,
-      alternateName: settings.siteNameEn || 'DeshKothon',
+      alternateName: isEn ? 'সংবাদী' : settings.siteNameEn || 'Sangbadi',
       url: origin,
       logo: {
         '@type': 'ImageObject',
-        url: toAbsoluteUrl(settings.logoUrl || '/footer-logo.png', origin),
+        url: ogLogoUrl,
       },
       description: pageDesc,
+      sameAs: [
+        settings.facebookUrl,
+        settings.xUrl,
+        settings.youtubeUrl,
+        settings.instagramUrl,
+        settings.telegramUrl,
+      ].filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u)),
     },
     {
       '@context': 'https://schema.org',
       '@type': 'WebSite',
       name: siteName,
+      alternateName: isEn ? 'সংবাদী' : 'Sangbadi',
       url: origin,
+      inLanguage: lang === 'bn' ? 'bn-BD' : lang,
       potentialAction: {
         '@type': 'SearchAction',
         target: `${origin}/search?q={search_term_string}`,
         'query-input': 'required name=search_term_string',
       },
     },
-  ]);
+  ];
+
+  if (route !== 'home') {
+    const label =
+      route === 'category' && category
+        ? category.name
+        : routeMeta
+          ? isEn
+            ? routeMeta.enTitle
+            : routeMeta.bnTitle
+          : siteName;
+    jsonLdNodes.push({
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: siteName,
+          item: origin,
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: label,
+          item: canonicalUrl,
+        },
+      ],
+    });
+  }
+
+  upsertJsonLd(jsonLdNodes);
 }

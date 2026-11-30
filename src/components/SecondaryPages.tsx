@@ -210,6 +210,7 @@ export function LatestPage({
                 <NewsImage
                   src={topLead.featuredImage}
                   alt={topLead.title}
+                  priority
                   className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-500"
                 />
                 <div className="absolute top-3 left-3 bg-rose-800 text-white text-[11px] font-bold px-2.5 py-1 rounded shadow flex items-center gap-1">
@@ -526,7 +527,7 @@ export function PhotoGalleryPage({
                 url: art.featuredImage,
                 title: art.title,
                 caption: art.imageCaption || art.excerpt,
-                photographer: art.imagePhotographer || ui('দেশকথন ফটো', 'DeshKothon Photo'),
+                photographer: art.imagePhotographer || ui('সংবাদী ফটো', 'Sangbadi Photo'),
               })
             }
             className="group cursor-pointer bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xs overflow-hidden transition-all hover:shadow-md"
@@ -762,7 +763,7 @@ export function StaticPage({
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 space-y-6">
         <div className="border-b border-stone-200 dark:border-stone-800 pb-4">
           <span className="text-xs font-bold text-rose-800 dark:text-rose-400 block mb-1">
-            {ui('দেশকথন প্রাতিষ্ঠানিক', 'DeshKothon Corporate')}
+            {ui('সংবাদী প্রাতিষ্ঠানিক', 'Sangbadi Corporate')}
           </span>
           <h1 className="text-2xl sm:text-3xl font-bold font-serif text-stone-900 dark:text-stone-100">
             {ui('যোগাযোগ ও বিজ্ঞাপন', 'Contact & Advertising')}
@@ -789,7 +790,7 @@ export function StaticPage({
             </p>
             <p className="flex items-center gap-2.5">
               <Mail className="w-4 h-4 text-rose-800 shrink-0" />
-              <span>contact@desherkotha.com</span>
+              <span>contact@sangbadi.com</span>
             </p>
           </div>
 
@@ -862,42 +863,42 @@ export function StaticPage({
           about: {
             title: 'About Us',
             paragraphs: [
-              '"DeshKothon" is a progressive, independent, and modern national digital news portal of Bangladesh. Committed to accurate reporting, investigative journalism, and serving the public interest, DeshKothon strives every day to remain the Voice of the People with Truth.',
+              '"Sangbadi" is a progressive, independent, and modern national digital news portal of Bangladesh. Committed to accurate reporting, investigative journalism, and serving the public interest, Sangbadi strives every day to remain the Voice of the People with Truth.',
               'We believe free and responsible journalism is the cornerstone of a democratic society. Without blind allegiance to any group, party, or vested interest, our mission is to empower citizens with objective, verified news.',
             ],
           },
           editorial: {
             title: 'Editorial Policy',
             paragraphs: [
-              '1. Accuracy & Objectivity: DeshKothon publishes news only after verifying facts. Rumors or unverified claims are never promoted.',
+              '1. Accuracy & Objectivity: Sangbadi publishes news only after verifying facts. Rumors or unverified claims are never promoted.',
               '2. Impartiality & Balance: On controversial issues, statements from all relevant parties are presented fairly and neutrally.',
               '3. Anti-Defamation & Privacy: Unjustifiably harming an individual reputation or violating personal privacy goes strictly against our policy.',
-              '4. Source Protection: Protecting the confidentiality and safety of investigative journalism sources is a sacred responsibility of DeshKothon.',
+              '4. Source Protection: Protecting the confidentiality and safety of investigative journalism sources is a sacred responsibility of Sangbadi.',
             ],
           },
           corrections: {
             title: 'Corrections & Retraction Policy',
             paragraphs: [
-              'DeshKothon is committed to accurate journalism. However, if any unintentional factual error occurs, it is corrected promptly with utmost sincerity.',
-              'Whenever an article is corrected, a clear Correction Note is appended below the report to inform readers transparently. You may send correction requests directly to our newsroom at corrections@deshkothon.com.',
+              'Sangbadi is committed to accurate journalism. However, if any unintentional factual error occurs, it is corrected promptly with utmost sincerity.',
+              'Whenever an article is corrected, a clear Correction Note is appended below the report to inform readers transparently. You may send correction requests directly to our newsroom at corrections@sangbadi.com.',
             ],
           },
           'ad-policy': {
             title: 'Advertising Policy',
             paragraphs: [
-              'All advertisements on DeshKothon are clearly labeled as "Advertisement" or "Sponsored Content". A strict boundary is maintained between editorial news and commercial messaging. Harmful, misleading, or fraudulent advertisements have no place on DeshKothon.',
+              'All advertisements on Sangbadi are clearly labeled as "Advertisement" or "Sponsored Content". A strict boundary is maintained between editorial news and commercial messaging. Harmful, misleading, or fraudulent advertisements have no place on Sangbadi.',
             ],
           },
           privacy: {
             title: 'Privacy Policy',
             paragraphs: [
-              "Protecting reader privacy is one of DeshKothon's core commitments. Automatically stored cookies or browsing data collected during visits are used solely to improve user experience. Reader personal data is never sold or transferred to third parties.",
+              "Protecting reader privacy is one of Sangbadi's core commitments. Automatically stored cookies or browsing data collected during visits are used solely to improve user experience. Reader personal data is never sold or transferred to third parties.",
             ],
           },
           terms: {
             title: 'Terms & Conditions',
             paragraphs: [
-              'All news reports, features, photographs, audio, and video content published on DeshKothon are protected under the copyright of DeshKothon Media Publications Ltd. Copying, printing, or commercial reproduction of any content without written authorization is strictly prohibited by law.',
+              'All news reports, features, photographs, audio, and video content published on Sangbadi are protected under the copyright of Sangbadi Media Publications Ltd. Copying, printing, or commercial reproduction of any content without written authorization is strictly prohibited by law.',
             ],
           },
         }
@@ -905,42 +906,42 @@ export function StaticPage({
           about: {
             title: 'আমাদের সম্পর্কে',
             paragraphs: [
-              '“দেশকথন” বাংলাদেশের একটি প্রগতিশীল, স্বাধীন ও সর্বাধুনিক জাতীয় বাংলা ডিজিটাল নিউজ পোর্টাল। নির্ভুল তথ্য পরিবেশন, সত্যানুসন্ধান এবং জনস্বার্থকে সর্বোচ্চ অগ্রাধিকার দিয়ে দেশকথন প্রতিনিয়ত কাজ করে চলেছে। সত্যের সাথে মানুষের কথা।',
+              '“সংবাদী” বাংলাদেশের একটি প্রগতিশীল, স্বাধীন ও সর্বাধুনিক জাতীয় বাংলা ডিজিটাল নিউজ পোর্টাল। নির্ভুল তথ্য পরিবেশন, সত্যানুসন্ধান এবং জনস্বার্থকে সর্বোচ্চ অগ্রাধিকার দিয়ে সংবাদী প্রতিনিয়ত কাজ করে চলেছে। সত্যের সাথে মানুষের কথা।',
               'আমরা বিশ্বাস করি মুক্ত ও দায়িত্বশীল সাংবাদিকতা একটি গণতান্ত্রিক সমাজের ভিত্তিপ্রস্তর। কোনো বিশেষ গোষ্ঠী, দল বা স্বার্থের প্রতি অন্ধ আনুগত্য না রেখে বস্তুনিষ্ঠ সংবাদের মাধ্যমে জনগণকে সচেতন করা আমাদের প্রধান লক্ষ্য।',
             ],
           },
           editorial: {
             title: 'সম্পাদকীয় নীতিমালা (Editorial Policy)',
             paragraphs: [
-              '১. সত্যনিষ্ঠতা ও বস্তুনিষ্ঠতা: দেশকথন সর্বদা তথ্যের সত্যতা নিশ্চিত করে সংবাদ প্রকাশ করে। কোনো গুজব বা ভিত্তিহীন দাবি প্রচার করা হয় না।',
+              '১. সত্যনিষ্ঠতা ও বস্তুনিষ্ঠতা: সংবাদী সর্বদা তথ্যের সত্যতা নিশ্চিত করে সংবাদ প্রকাশ করে। কোনো গুজব বা ভিত্তিহীন দাবি প্রচার করা হয় না।',
               '২. পক্ষপাতহীনতা ও ভারসাম্য: যেকোনো বিতর্কিত ঘটনায় সংশ্লিষ্ট সকল পক্ষের বক্তব্য নিরপেক্ষভাবে তুলে ধরা হয়।',
               '৩. মানহানি ও ব্যক্তিগত গোপনীয়তা: কারও ব্যক্তিগত সুনাম অযাচিতভাবে ক্ষুণ্ণ করা কিংবা গোপনীয়তা লঙ্ঘন করা আমাদের নীতিবিরুদ্ধ।',
-              '৪. উৎস সুরক্ষা: অনুসন্ধানী সাংবাদিকতায় সংবাদের উৎসের গোপনীয়তা ও নিরাপত্তা নিশ্চিত করা দেশকথন-এর পবিত্র দায়িত্ব।',
+              '৪. উৎস সুরক্ষা: অনুসন্ধানী সাংবাদিকতায় সংবাদের উৎসের গোপনীয়তা ও নিরাপত্তা নিশ্চিত করা সংবাদী-র পবিত্র দায়িত্ব।',
             ],
           },
           corrections: {
             title: 'ভুল সংশোধন ও প্রত্যাহার নীতি (Corrections Policy)',
             paragraphs: [
-              'দেশকথন নির্ভুল সাংবাদিকতার প্রতি প্রতিশ্রুতিবদ্ধ। তবে অনিচ্ছাকৃত কোনো তথ্যগত ত্রুটি পরিলক্ষিত হলে তা সর্বোচ্চ আন্তরিকতার সাথে দ্রুততম সময়ে সংশোধন করা হয়।',
-              'কোনো সংবাদে সংশোধন আনা হলে তা সংশ্লিষ্ট সংবাদের নিচে স্পষ্ট ‘সংশোধনী নোট’ দিয়ে পাঠকদের অবহিত করা হয়। ভুল সংক্রান্ত অভিযোগ সরাসরি আমাদের বার্তা বিভাগে পাঠাতে পারেন: corrections@deshkothon.com',
+              'সংবাদী নির্ভুল সাংবাদিকতার প্রতি প্রতিশ্রুতিবদ্ধ। তবে অনিচ্ছাকৃত কোনো তথ্যগত ত্রুটি পরিলক্ষিত হলে তা সর্বোচ্চ আন্তরিকতার সাথে দ্রুততম সময়ে সংশোধন করা হয়।',
+              'কোনো সংবাদে সংশোধন আনা হলে তা সংশ্লিষ্ট সংবাদের নিচে স্পষ্ট ‘সংশোধনী নোট’ দিয়ে পাঠকদের অবহিত করা হয়। ভুল সংক্রান্ত অভিযোগ সরাসরি আমাদের বার্তা বিভাগে পাঠাতে পারেন: corrections@sangbadi.com',
             ],
           },
           'ad-policy': {
             title: 'বিজ্ঞাপন নীতিমালা (Advertisement Policy)',
             paragraphs: [
-              'দেশকথন-এর সকল বিজ্ঞাপন সুস্পষ্টভাবে ‘বিজ্ঞাপন’ বা ‘স্পন্সরড কনটেন্ট’ হিসেবে চিহ্নিত থাকে। সম্পাদকীয় সংবাদ ও বিজ্ঞাপন সামগ্রীর মধ্যে স্পষ্ট সীমারেখা বজায় রাখা হয়। ক্ষতিকর, মিথ্যা বা প্রতারণামূলক বিজ্ঞাপনের কোনো স্থান দেশকথন-এ নেই।',
+              'সংবাদী-র সকল বিজ্ঞাপন সুস্পষ্টভাবে ‘বিজ্ঞাপন’ বা ‘স্পন্সরড কনটেন্ট’ হিসেবে চিহ্নিত থাকে। সম্পাদকীয় সংবাদ ও বিজ্ঞাপন সামগ্রীর মধ্যে স্পষ্ট সীমারেখা বজায় রাখা হয়। ক্ষতিকর, মিথ্যা বা প্রতারণামূলক বিজ্ঞাপনের কোনো স্থান সংবাদী-তে নেই।',
             ],
           },
           privacy: {
             title: 'গোপনীয়তা নীতি (Privacy Policy)',
             paragraphs: [
-              'পাঠকদের ব্যক্তিগত তথ্যের সুরক্ষা দেশকথন-এর অন্যতম প্রধান অঙ্গীকার। ওয়েবসাইটে ভিজিটের সময় স্বয়ংক্রিয়ভাবে সংরক্ষিত কুকিজ বা ব্রাউজিং ডেটা কেবল ব্যবহারকারীর অভিজ্ঞতা উন্নয়নের কাজেই ব্যবহৃত হয়। কোনো তৃতীয় পক্ষের নিকট পাঠকদের ব্যক্তিগত তথ্য বিক্রয় বা হস্তান্তর করা হয় না।',
+              'পাঠকদের ব্যক্তিগত তথ্যের সুরক্ষা সংবাদী-র অন্যতম প্রধান অঙ্গীকার। ওয়েবসাইটে ভিজিটের সময় স্বয়ংক্রিয়ভাবে সংরক্ষিত কুকিজ বা ব্রাউজিং ডেটা কেবল ব্যবহারকারীর অভিজ্ঞতা উন্নয়নের কাজেই ব্যবহৃত হয়। কোনো তৃতীয় পক্ষের নিকট পাঠকদের ব্যক্তিগত তথ্য বিক্রয় বা হস্তান্তর করা হয় না।',
             ],
           },
           terms: {
             title: 'ব্যবহারের শর্তাবলী (Terms & Conditions)',
             paragraphs: [
-              'দেশকথন-এর ওয়েবসাইটে প্রকাশিত সংবাদ, ফিচার, ছবি, অডিও ও ভিডিও কনটেন্ট ‘দেশকথন মিডিয়া পাবলিকেশন্স লিমিটেড’-এর কপিরাইট আইনের আওতাভুক্ত। যথাযথ লিখিত অনুমতি ব্যতিরেকে কোনো কনটেন্ট হুবহু কপি, মুদ্রণ বা বাণিজ্যিক ব্যবহার আইনত দণ্ডনীয়।',
+              'সংবাদী-র ওয়েবসাইটে প্রকাশিত সংবাদ, ফিচার, ছবি, অডিও ও ভিডিও কনটেন্ট ‘সংবাদী মিডিয়া পাবলিকেশন্স লিমিটেড’-এর কপিরাইট আইনের আওতাভুক্ত। যথাযথ লিখিত অনুমতি ব্যতিরেকে কোনো কনটেন্ট হুবহু কপি, মুদ্রণ বা বাণিজ্যিক ব্যবহার আইনত দণ্ডনীয়।',
             ],
           },
         };
@@ -952,7 +953,7 @@ export function StaticPage({
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 space-y-6">
       <div className="border-b border-stone-200 dark:border-stone-800 pb-4">
         <span className="text-xs font-bold text-rose-800 dark:text-rose-400 block mb-1">
-          {ui('দেশকথন প্রাতিষ্ঠানিক', 'DeshKothon Corporate')}
+          {ui('সংবাদী প্রাতিষ্ঠানিক', 'Sangbadi Corporate')}
         </span>
         <h1 className="text-2xl sm:text-3xl font-bold font-serif text-stone-900 dark:text-stone-100">
           {translateDocLine(doc.title)}

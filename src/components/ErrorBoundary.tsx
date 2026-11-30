@@ -31,7 +31,7 @@ export class ErrorBoundary extends Component<Props, State> {
           <div className="max-w-md w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xs p-6 text-center space-y-4 shadow-lg">
             <img
               src="/default-article.png"
-              alt="দেশকথন"
+              alt="সংবাদী"
               className="w-full h-36 object-cover rounded-xs border border-stone-200 dark:border-stone-800"
             />
             <div className="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-400 flex items-center justify-center mx-auto">

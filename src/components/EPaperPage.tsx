@@ -152,11 +152,18 @@ export function EPaperPage({ articles, settings, onNavigate }: EPaperPageProps) 
               {t(config.pageTitle)}
             </div>
             <div className="flex-1 flex justify-center">
-              <img src={settings.logoUrl || '/footer-logo.png'} alt={t(settings.siteName)} className="h-14 sm:h-16 w-auto" />
+              <img
+                src={
+                  settings.logoUrl ||
+                  '/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png'
+                }
+                alt={t(settings.siteName) || ui('সংবাদী', 'Sangbadi')}
+                className="h-16 sm:h-20 w-auto object-contain"
+              />
             </div>
             <div className="hidden sm:block text-xs font-serif text-right">
               <div>{ui('সত্যের সাথে মানুষের কথা', 'Voice of the People with Truth')}</div>
-              <div className="text-[10px] text-stone-600">deshkothon.com</div>
+              <div className="text-[10px] text-stone-600">sangbadi.com</div>
             </div>
           </div>
         </div>
@@ -656,7 +663,14 @@ export function EPaperPage({ articles, settings, onNavigate }: EPaperPageProps) 
               <div className="bg-white p-6 sm:p-8 rounded-xs border-2 border-dashed border-stone-400 shadow-md max-w-3xl mx-auto">
                 <div className="border-b-2 border-stone-900 pb-3 mb-4 flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <img src={settings.logoUrl || '/footer-logo.png'} alt={t(settings.siteName)} className="h-7 w-auto" />
+                    <img
+                      src={
+                        settings.logoUrl ||
+                        '/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png'
+                      }
+                      alt={t(settings.siteName) || ui('সংবাদী', 'Sangbadi')}
+                      className="h-9 sm:h-10 w-auto object-contain"
+                    />
                     <span className="text-stone-400">·</span>
                     <span className="text-xs font-serif font-bold text-rose-700">{t(edition)}</span>
                   </div>
