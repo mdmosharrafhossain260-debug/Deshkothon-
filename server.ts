@@ -405,7 +405,7 @@ export function createServerApp() {
   <circle cx="1020" cy="140" r="180" fill="#fbbf24" fill-opacity="0.12"/>
   <rect x="72" y="72" width="190" height="44" rx="4" fill="#be123c"/>
   <text x="167" y="101" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="22" font-weight="700">সংবাদী</text>
-  <text x="72" y="340" fill="#fafaf9" font-family="serif" font-size="48" font-weight="700">সত্যের সাথে মানুষের কথা</text>
+  <text x="72" y="340" fill="#fafaf9" font-family="serif" font-size="44" font-weight="700">সত্যের সাথে মানুষের কথা দেশের কথা</text>
   <text x="72" y="400" fill="#d6d3d1" font-family="sans-serif" font-size="24">Sangbadi Digital Newsroom · Bangladesh</text>
 </svg>`;
     return res.status(200).send(fallbackSvg);
@@ -1346,8 +1346,6 @@ export function createServerApp() {
 
       const cleanSsrBrand = (val: string) =>
         String(val || '')
-          .replace(/দেশের কথার/g, 'সংবাদীর')
-          .replace(/দেশের কথা/g, 'সংবাদী')
           .replace(/দেশকথনের/g, 'সংবাদীর')
           .replace(/দেশকথন-এর/g, 'সংবাদী-র')
           .replace(/দেশকথন-এ/g, 'সংবাদী-তে')
@@ -1461,7 +1459,7 @@ export function createServerApp() {
 
       const cleanPath = req.path === '/' ? '' : req.path;
       const canonicalUrl = `${base}${cleanPath}`;
-      const ogImage = `${base}/default-article.png`;
+      const ogImage = `${base}/assets/aistudio/Bangladesh_News_Banner_with_River_Sunrise_aa821fe4.png`;
       const ssrSiteBlock = [
         `<link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />`,
         `<meta property="og:url" content="${escapeHtmlAttr(canonicalUrl)}" />`,

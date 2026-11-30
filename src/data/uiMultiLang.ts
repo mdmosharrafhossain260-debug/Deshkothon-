@@ -108,11 +108,12 @@ export const BN_TO_EN_UI: Record<string, string> = {
 
   // Settings & Common Ads
   'সংবাদী': 'Sangbadi',
-  'সত্যের সাথে মানুষের কথা': 'Voice of the People with Truth',
-  'সংবাদী - বাংলাদেশের শীর্ষস্থানীয় আধুনিক ও বস্তুনিষ্ঠ বাংলা সংবাদ পোর্টাল। বস্তুনিষ্ঠ সাংবাদিকতা ও নির্ভুল তথ্যের অঙ্গীকার। সত্যের সাথে মানুষের কথা।':
+  'সত্যের সাথে মানুষের কথা দেশের কথা': 'Voice of the People and the Nation with Truth',
+  'সত্যের সাথে মানুষের কথা': 'Voice of the People and the Nation with Truth',
+  'সংবাদী - বাংলাদেশের শীর্ষস্থানীয় আধুনিক ও বস্তুনিষ্ঠ বাংলা সংবাদ পোর্টাল। বস্তুনিষ্ঠ সাংবাদিকতা ও নির্ভুল তথ্যের অঙ্গীকার। সত্যের সাথে মানুষের কথা দেশের কথা।':
     "Sangbadi - Bangladesh's leading modern and objective digital news portal. Committed to factual journalism and truth.",
-  'সংবাদী ই-পেপার ও অনলাইন সংস্করণ: সত্যের সাথে মানুষের কথা':
-    'Sangbadi E-Paper & Online Edition: Voice of the People with Truth',
+  'সংবাদী ই-পেপার ও অনলাইন সংস্করণ: সত্যের সাথে মানুষের কথা দেশের কথা':
+    'Sangbadi E-Paper & Online Edition: Voice of the People and the Nation with Truth',
   '১২ টাকা': '12 BDT',
   'ঢাকা সংস্করণ': 'Dhaka Edition',
   'চট্টগ্রাম সংস্করণ': 'Chattogram Edition',

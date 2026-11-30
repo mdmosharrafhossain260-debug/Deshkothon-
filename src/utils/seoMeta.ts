@@ -176,7 +176,9 @@ function upsertJsonLd(data: Record<string, unknown> | Record<string, unknown>[])
 }
 
 function toAbsoluteUrl(rawUrl: string, origin: string): string {
-  if (!rawUrl) return `${origin}/default-article.png`;
+  if (!rawUrl) {
+    return `${origin}/assets/aistudio/Bangladesh_News_Banner_with_River_Sunrise_aa821fe4.png`;
+  }
   if (/^https?:\/\//i.test(rawUrl)) return rawUrl;
   const cleanPath = rawUrl.startsWith('/') ? rawUrl : `/${rawUrl}`;
   return `${origin}${cleanPath}`;
@@ -185,14 +187,12 @@ function toAbsoluteUrl(rawUrl: string, origin: string): string {
 function sanitizeBrandForSeo(raw: string, isEn: boolean): string {
   if (!raw) return '';
   let out = raw
-    .replace(/দেশের কথার/g, 'সংবাদীর')
-    .replace(/দেশের কথা/g, 'সংবাদী')
     .replace(/দেশকথনের/g, 'সংবাদীর')
     .replace(/দেশকথন-এর/g, 'সংবাদী-র')
     .replace(/দেশকথন-এ/g, 'সংবাদী-তে')
     .replace(/দেশকথন/g, 'সংবাদী')
     .replace(/deshkothon\.com|desherkotha\.com/gi, 'sangbadi.com')
-    .replace(/DeshKothon|Deshkothon|Desher\s*Kotha/gi, isEn ? 'Sangbadi' : 'সংবাদী');
+    .replace(/DeshKothon|Deshkothon/gi, isEn ? 'Sangbadi' : 'সংবাদী');
   if (!isEn) {
     out = out.replace(/\bসংবাদী\s*[-–|]\s*Sangbadi\b/gi, 'সংবাদী');
   }
@@ -372,9 +372,10 @@ export function applyPageSeoMeta(params: {
 
   const defaultTagline =
     sanitizeBrandForSeo(
-      settings.tagline || (isEn ? 'Truth with the People' : 'সত্যের সাথে মানুষের কথা'),
+      settings.tagline ||
+        (isEn ? 'Truth with the People, Voice of the Nation' : 'সত্যের সাথে মানুষের কথা দেশের কথা'),
       isEn
-    ) || (isEn ? 'Truth with the People' : 'সত্যের সাথে মানুষের কথা');
+    ) || (isEn ? 'Truth with the People, Voice of the Nation' : 'সত্যের সাথে মানুষের কথা দেশের কথা');
 
   const defaultDesc =
     sanitizeBrandForSeo(
@@ -546,7 +547,10 @@ export function applyPageSeoMeta(params: {
     ])
   ).join(', ');
 
-  const logoImage = toAbsoluteUrl('/default-article.png', origin);
+  const logoImage = toAbsoluteUrl(
+    '/assets/aistudio/Bangladesh_News_Banner_with_River_Sunrise_aa821fe4.png',
+    origin
+  );
 
   document.title = pageTitle;
   upsertCanonical(canonicalUrl);

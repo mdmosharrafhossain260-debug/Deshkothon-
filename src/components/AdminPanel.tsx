@@ -552,7 +552,9 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
   const [artCategory, setArtCategory] = useState(categories[0]?.id || 'bangladesh');
   const [artExcerpt, setArtExcerpt] = useState('');
   const [artContent, setArtContent] = useState('');
-  const [artImage, setArtImage] = useState('/default-article.png');
+  const [artImage, setArtImage] = useState(
+    '/assets/aistudio/Bangladesh_News_Banner_with_River_Sunrise_aa821fe4.png'
+  );
   const [artAuthor, setArtAuthor] = useState('সংবাদী ডেস্ক');
   const [artStatus, setArtStatus] = useState<'published' | 'draft'>('published');
   const [artIsBreaking, setArtIsBreaking] = useState(false);
@@ -1184,7 +1186,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
     setArtCategory(categories[0]?.id || 'bangladesh');
     setArtExcerpt('');
     setArtContent('');
-    setArtImage('/default-article.png');
+    setArtImage('/assets/aistudio/Bangladesh_News_Banner_with_River_Sunrise_aa821fe4.png');
     setArtAuthor('সংবাদী ডেস্ক');
     setArtStatus('published');
     setArtIsBreaking(false);
@@ -1199,7 +1201,9 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
     setArtCategory(art.categoryId);
     setArtExcerpt(art.excerpt || '');
     setArtContent(art.content);
-    setArtImage(art.featuredImage || '/default-article.png');
+    setArtImage(
+      art.featuredImage || '/assets/aistudio/Bangladesh_News_Banner_with_River_Sunrise_aa821fe4.png'
+    );
     setArtAuthor(art.authorName || 'সংবাদী ডেস্ক');
     setArtStatus(art.status === 'draft' ? 'draft' : 'published');
     setArtIsBreaking(Boolean(art.isBreaking));
@@ -1272,7 +1276,9 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
         categoryId: artCategory,
         excerpt: artExcerpt.trim() || artContent.trim().slice(0, 200),
         content: artContent.trim(),
-        featuredImage: artImage.trim() || '/default-article.png',
+        featuredImage:
+          artImage.trim() ||
+          '/assets/aistudio/Bangladesh_News_Banner_with_River_Sunrise_aa821fe4.png',
         authorName: artAuthor.trim() || 'সংবাদী ডেস্ক',
         isBreaking: isNewPublish ? true : artIsBreaking,
         isFeatured: artIsFeatured,
@@ -1604,7 +1610,7 @@ export function AdminPanel({ categories, onNavigate, onOpenNewsCardGenerator }: 
 
   const uniqueMedia = Array.from(
     new Set([
-      '/default-article.png',
+      '/assets/aistudio/Bangladesh_News_Banner_with_River_Sunrise_aa821fe4.png',
       '/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png',
       ...articles.map((a) => a.featuredImage).filter(Boolean),
     ])

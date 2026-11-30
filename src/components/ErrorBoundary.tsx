@@ -30,7 +30,7 @@ export class ErrorBoundary extends Component<Props, State> {
         <div className="min-h-screen flex items-center justify-center bg-[#FDFBF7] dark:bg-[#0f1115] p-6">
           <div className="max-w-md w-full bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xs p-6 text-center space-y-4 shadow-lg">
             <img
-              src="/default-article.png"
+              src="/assets/aistudio/Bangladesh_News_Banner_with_River_Sunrise_aa821fe4.png"
               alt="সংবাদী"
               className="w-full h-36 object-cover rounded-xs border border-stone-200 dark:border-stone-800"
             />

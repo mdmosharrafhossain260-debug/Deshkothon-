@@ -207,7 +207,7 @@ export function NewsCardModal({ article, onClose }: NewsCardModalProps) {
       ctx.fillStyle = '#E2E8F0';
       ctx.font = '16px "Anek Bangla", "Noto Sans Bengali", sans-serif';
       ctx.fillText(
-        ui('সত্যের সাথে মানুষের কথা', 'Voice of the People with Truth'),
+        ui('সত্যের সাথে মানুষের কথা দেশের কথা', 'Voice of the People and the Nation with Truth'),
         128,
         110
       );

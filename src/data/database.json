@@ -3675,8 +3675,8 @@
   "settings": {
     "siteName": "সংবাদী",
     "siteNameEn": "Sangbadi",
-    "tagline": "সত্যের সাথে মানুষের কথা",
-    "siteDescription": "সংবাদী - বাংলাদেশের শীর্ষস্থানীয় আধুনিক ও বস্তুনিষ্ঠ বাংলা সংবাদ পোর্টাল। বস্তুনিষ্ঠ সাংবাদিকতা ও নির্ভুল তথ্যের অঙ্গীকার। সত্যের সাথে মানুষের কথা।",
+    "tagline": "সত্যের সাথে মানুষের কথা দেশের কথা",
+    "siteDescription": "সংবাদী - বাংলাদেশের শীর্ষস্থানীয় আধুনিক ও বস্তুনিষ্ঠ বাংলা সংবাদ পোর্টাল। বস্তুনিষ্ঠ সাংবাদিকতা ও নির্ভুল তথ্যের অঙ্গীকার। সত্যের সাথে মানুষের কথা দেশের কথা।",
     "logoUrl": "/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png",
     "faviconUrl": "/assets/aistudio/Bengali_News_Globe_Emblem__1__3ee19f52.png",
     "primaryColor": "#881337",
@@ -3684,7 +3684,7 @@
     "epaperEdition": "ঢাকা সংস্করণ",
     "epaperVolume": "বর্ষ ২৭",
     "epaperIssue": "সংখ্যা ৩১৮",
-    "headerNoticeText": "সংবাদী ই-পেপার ও অনলাইন সংস্করণ: সত্যের সাথে মানুষের কথা",
+    "headerNoticeText": "সংবাদী ই-পেপার ও অনলাইন সংস্করণ: সত্যের সাথে মানুষের কথা দেশের কথা",
     "contactEmail": "contact@sangbadi.com",
     "contactPhone": "+৮৮০ ২ ৯৮৭৬৫৪৩",
     "officeAddress": "প্লট #১২, বীর উত্তম সিআর দত্ত রোড, কারওয়ান বাজার, ঢাকা-১২১৫, বাংলাদেশ",
@@ -5101,7 +5101,7 @@
     "includeExcerpt": true,
     "includeArticleLink": true,
     "brandHashtags": "#সংবাদী #Sangbadi #সর্বশেষসংবাদ #বাংলাদেশ #বাংলা_সংবাদ",
-    "brandTagline": "সংবাদী - সত্যের সাথে মানুষের কথা | বস্তুনিষ্ঠ ও নিরপেক্ষ সংবাদের নির্ভরযোগ্য প্ল্যাটফর্ম",
+    "brandTagline": "সংবাদী - সত্যের সাথে মানুষের কথা দেশের কথা | বস্তুনিষ্ঠ ও নিরপেক্ষ সংবাদের নির্ভরযোগ্য প্ল্যাটফর্ম",
     "totalSharesCount": 208,
     "lastBroadcastAt": "2026-10-17T08:05:36.888Z"
   },

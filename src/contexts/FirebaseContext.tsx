@@ -530,8 +530,6 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     const cleanBn = (v?: string) =>
       v
         ? v
-            .replace(/দেশের কথার/g, 'সংবাদীর')
-            .replace(/দেশের কথা/g, 'সংবাদী')
             .replace(/দেশকথনের/g, 'সংবাদীর')
             .replace(/দেশকথন-এর/g, 'সংবাদী-র')
             .replace(/দেশকথন-এ/g, 'সংবাদী-তে')
@@ -575,17 +573,15 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     const normalizeBrandBn = (val?: string) =>
       val
         ? val
-            .replace(/দেশের কথার/g, 'সংবাদীর')
-            .replace(/দেশের কথা/g, 'সংবাদী')
             .replace(/দেশকথনের/g, 'সংবাদীর')
             .replace(/দেশকথন-এর/g, 'সংবাদী-র')
             .replace(/দেশকথন-এ/g, 'সংবাদী-তে')
             .replace(/দেশকথন/g, 'সংবাদী')
             .replace(/deshkothon\.com|desherkotha\.com/gi, 'sangbadi.com')
-            .replace(/DeshKothon|Deshkothon|Desher\s*Kotha/gi, 'Sangbadi')
+            .replace(/DeshKothon|Deshkothon/gi, 'Sangbadi')
         : val;
     const normalizeBrandEn = (val?: string) =>
-      val ? val.replace(/DeshKothon|Deshkothon|Desher\s*Kotha/gi, 'Sangbadi') : val;
+      val ? val.replace(/DeshKothon|Deshkothon/gi, 'Sangbadi') : val;
 
     const merged: SiteSettings = {
       ...INITIAL_SETTINGS,
@@ -608,11 +604,21 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       merged.siteNameEn = normalizeBrandEn(merged.siteNameEn) || 'Sangbadi';
     }
 
-    merged.tagline = normalizeBrandBn(merged.tagline) || INITIAL_SETTINGS.tagline;
+    const rawTagline = normalizeBrandBn(merged.tagline)?.trim();
+    merged.tagline =
+      !rawTagline || rawTagline === 'সত্যের সাথে মানুষের কথা'
+        ? 'সত্যের সাথে মানুষের কথা দেশের কথা'
+        : rawTagline;
     merged.headerNoticeText =
-      normalizeBrandBn(merged.headerNoticeText) || INITIAL_SETTINGS.headerNoticeText;
+      normalizeBrandBn(merged.headerNoticeText)?.replace(
+        /সত্যের সাথে মানুষের কথা(?!\s+দেশের কথা)/g,
+        'সত্যের সাথে মানুষের কথা দেশের কথা'
+      ) || INITIAL_SETTINGS.headerNoticeText;
     merged.siteDescription =
-      normalizeBrandBn(merged.siteDescription) || INITIAL_SETTINGS.siteDescription;
+      normalizeBrandBn(merged.siteDescription)?.replace(
+        /সত্যের সাথে মানুষের কথা(?!\s+দেশের কথা)/g,
+        'সত্যের সাথে মানুষের কথা দেশের কথা'
+      ) || INITIAL_SETTINGS.siteDescription;
     merged.publisherName =
       normalizeBrandBn(merged.publisherName) || INITIAL_SETTINGS.publisherName;
 
@@ -910,7 +916,11 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       slug: clampStr(seoEnriched.slug, 200),
       excerpt: clampStr(seoEnriched.excerpt, 1000),
       content: clampStr(input.content, 30000),
-      featuredImage: clampStr(input.featuredImage || '/default-article.png', 500),
+      featuredImage: clampStr(
+        input.featuredImage ||
+          '/assets/aistudio/Bangladesh_News_Banner_with_River_Sunrise_aa821fe4.png',
+        500
+      ),
       imageCaption: clampStr(seoEnriched.imageCaption, 400),
       imagePhotographer: clampStr(input.imagePhotographer || 'সংবাদী ডেস্ক', 120),
       categoryId: clampStr(cat.id, 64),
@@ -1035,7 +1045,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     const payload = {
       siteName: clampStr(merged.siteName || 'সংবাদী', 120),
       siteNameEn: clampStr(merged.siteNameEn || 'Sangbadi', 120),
-      tagline: clampStr(merged.tagline || 'সত্যের সাথে মানুষের কথা', 200),
+      tagline: clampStr(merged.tagline || 'সত্যের সাথে মানুষের কথা দেশের কথা', 200),
       siteDescription: clampStr(merged.siteDescription, 600),
       logoUrl: clampStr(
         merged.logoUrl ||

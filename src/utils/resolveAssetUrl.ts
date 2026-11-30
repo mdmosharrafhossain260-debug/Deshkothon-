@@ -14,11 +14,15 @@ const ASSET_BY_FILENAME: Record<string, string> = Object.entries(BUNDLED_ARTICLE
   {} as Record<string, string>
 );
 
+export const DEFAULT_ARTICLE_IMAGE =
+  '/assets/aistudio/Bangladesh_News_Banner_with_River_Sunrise_aa821fe4.png';
+
 export function isDefaultOrBrandImage(rawSrc?: string): boolean {
   const normalized = (rawSrc || '').trim();
   if (!normalized) return true;
   const lower = normalized.toLowerCase();
   return (
+    normalized === DEFAULT_ARTICLE_IMAGE ||
     normalized === '/default-article.png' ||
     lower.includes('/logo.svg') ||
     lower.includes('/logo-dark.svg')
@@ -27,7 +31,7 @@ export function isDefaultOrBrandImage(rawSrc?: string): boolean {
 
 export function resolveArticleImageUrl(rawSrc?: string): string {
   const normalized = (rawSrc || '').trim();
-  if (!normalized) return '/default-article.png';
+  if (!normalized) return DEFAULT_ARTICLE_IMAGE;
 
   if (normalized.includes('/src/assets/images/')) {
     const fileName = normalized.split('/').pop()?.split('?')[0] || '';

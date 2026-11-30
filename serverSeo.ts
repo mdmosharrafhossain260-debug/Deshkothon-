@@ -78,8 +78,6 @@ function escapeXml(raw: string): string {
 function sanitizeSeoBrand(raw: string | undefined): string {
   if (!raw) return '';
   return raw
-    .replace(/দেশের কথার/g, 'সংবাদীর')
-    .replace(/দেশের কথা/g, 'সংবাদী')
     .replace(/দেশকথনের/g, 'সংবাদীর')
     .replace(/দেশকথন-এর/g, 'সংবাদী-র')
     .replace(/দেশকথন-এ/g, 'সংবাদী-তে')
@@ -101,7 +99,9 @@ function safeHttpBase(raw: string): string {
 
 export function resolveAbsoluteImageUrl(rawImg: string | undefined, base: string): string {
   const clean = (rawImg || '').trim();
-  if (!clean) return `${base}/default-article.png`;
+  if (!clean) {
+    return `${base}/assets/aistudio/Bangladesh_News_Banner_with_River_Sunrise_aa821fe4.png`;
+  }
   if (/^https?:\/\//i.test(clean)) return clean;
   const rel = clean.startsWith('/') ? clean : `/${clean}`;
   return `${base}${rel}`;
@@ -115,13 +115,16 @@ export function resolveAbsoluteRasterShareImageUrl(
   const clean = (rawImg || '').trim();
   const isSvgOrEmpty =
     !clean ||
+    clean === '/assets/aistudio/Bangladesh_News_Banner_with_River_Sunrise_aa821fe4.png' ||
     clean === '/default-article.png' ||
     clean === '/logo.png' ||
     clean === '/footer-logo.png' ||
     /\.svg(\?.*)?$/i.test(clean);
 
   if (isSvgOrEmpty) {
-    const fallback = (categoryId && CATEGORY_RASTER_FALLBACKS[categoryId]) || '/default-article.png';
+    const fallback =
+      (categoryId && CATEGORY_RASTER_FALLBACKS[categoryId]) ||
+      '/assets/aistudio/Bangladesh_News_Banner_with_River_Sunrise_aa821fe4.png';
     return `${base}${fallback}`;
   }
   return resolveAbsoluteImageUrl(clean, base);
@@ -536,7 +539,7 @@ export async function buildRssFeedXml(baseDir: string, appBaseUrl: string): Prom
   <channel>
     <title>সংবাদী (Sangbadi)</title>
     <link>${escapeXml(base)}</link>
-    <description>সত্যের সাথে মানুষের কথা — সর্বশেষ বাংলা সংবাদ</description>
+    <description>সত্যের সাথে মানুষের কথা দেশের কথা — সর্বশেষ বাংলা সংবাদ</description>
     <language>bn</language>
     <atom:link rel="hub" href="https://pubsubhubbub.appspot.com/" />
     <atom:link rel="self" href="${escapeXml(`${base}/feed.xml`)}" type="application/rss+xml" />

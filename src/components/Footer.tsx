@@ -98,7 +98,7 @@ export function Footer({
               {settings.siteDescription
                 ? t(settings.siteDescription)
                 : ui(
-                    'সংবাদী - বাংলাদেশের শীর্ষস্থানীয় আধুনিক ও বস্তুনিষ্ঠ বাংলা সংবাদ পোর্টাল। সত্যের সাথে মানুষের কথা।',
+                    'সংবাদী - বাংলাদেশের শীর্ষস্থানীয় আধুনিক ও বস্তুনিষ্ঠ বাংলা সংবাদ পোর্টাল। সত্যের সাথে মানুষের কথা দেশের কথা।',
                     "Sangbadi - Bangladesh's leading modern and objective digital news portal. Voice of the people with truth."
                   )}
             </p>

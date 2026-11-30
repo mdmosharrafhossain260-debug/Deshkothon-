@@ -162,7 +162,7 @@ export function EPaperPage({ articles, settings, onNavigate }: EPaperPageProps) 
               />
             </div>
             <div className="hidden sm:block text-xs font-serif text-right">
-              <div>{ui('সত্যের সাথে মানুষের কথা', 'Voice of the People with Truth')}</div>
+              <div>{ui('সত্যের সাথে মানুষের কথা দেশের কথা', 'Voice of the People and the Nation with Truth')}</div>
               <div className="text-[10px] text-stone-600">sangbadi.com</div>
             </div>
           </div>

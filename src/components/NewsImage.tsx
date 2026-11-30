@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   buildImageProxyUrl,
+  DEFAULT_ARTICLE_IMAGE,
   isDefaultOrBrandImage,
   resolveArticleImageUrl,
 } from '../utils/resolveAssetUrl';
@@ -73,7 +74,7 @@ export function NewsImage({
   const mountedRef = useRef(true);
 
   const isEmptyOrBrand = isDefaultOrBrandImage(src);
-  const resolvedSrc = isEmptyOrBrand ? '/default-article.png' : resolveArticleImageUrl(src);
+  const resolvedSrc = isEmptyOrBrand ? DEFAULT_ARTICLE_IMAGE : resolveArticleImageUrl(src);
   const skipFadeRef = useRef<boolean>(loadedImageCache.has(resolvedSrc));
 
   const [shouldLoad, setShouldLoad] = useState<boolean>(
@@ -160,7 +161,7 @@ export function NewsImage({
     const finalize = () => {
       if (!mountedRef.current) return;
       loadedImageCache.add(resolvedSrc);
-      if (!hasError && activeSrc !== '/default-article.png') {
+      if (!hasError && activeSrc !== DEFAULT_ARTICLE_IMAGE) {
         loadedImageCache.add(activeSrc);
       }
       setIsLoaded(true);
@@ -208,7 +209,7 @@ export function NewsImage({
 
   const safeAlt = (alt || 'সংবাদী সংবাদচিত্র').trim();
   const safeTitle = (title || safeAlt).trim();
-  const displaySrc = hasError || isEmptyOrBrand ? '/default-article.png' : activeSrc;
+  const displaySrc = hasError || isEmptyOrBrand ? DEFAULT_ARTICLE_IMAGE : activeSrc;
   const isContain = className.includes('object-contain');
 
   return (
