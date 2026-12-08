@@ -13,6 +13,7 @@ import { HomePage } from './components/HomePage';
 import { NewsCardModal } from './components/NewsCardModal';
 import { EntryVideoAd, NotificationAd } from './components/SpecialAds';
 import {
+  AuthorProfilePage,
   BreakingPage,
   CategoryPage,
   LatestPage,
@@ -35,22 +36,37 @@ import { applyPageSeoMeta } from './utils/seoMeta';
 
 function parseRouteFromPath(): { route: PageRoute; param: string } {
   if (typeof window === 'undefined') return { route: 'home', param: '' };
-  const p = window.location.pathname;
+  const p = window.location.pathname.replace(/\/+$/, '') || '/';
   if (p === '/admin') return { route: 'admin', param: '' };
   if (p === '/creator') return { route: 'home', param: '' };
   if (p.startsWith('/article/')) {
-    return { route: 'article', param: decodeURIComponent(p.replace('/article/', '')) };
+    return { route: 'article', param: decodeURIComponent(p.slice('/article/'.length)) };
   }
   if (p.startsWith('/category/')) {
-    return { route: 'category', param: decodeURIComponent(p.replace('/category/', '')) };
+    return { route: 'category', param: decodeURIComponent(p.slice('/category/'.length)) };
+  }
+  if (p.startsWith('/author/')) {
+    return { route: 'author', param: decodeURIComponent(p.slice('/author/'.length)) };
   }
   if (p === '/epaper') return { route: 'epaper', param: '' };
   if (p === '/latest') return { route: 'latest', param: '' };
   if (p === '/photos' || p === '/photo-gallery') return { route: 'photo-gallery', param: '' };
   if (p === '/videos' || p === '/video') return { route: 'video', param: '' };
   if (p === '/breaking') return { route: 'breaking', param: '' };
+  if (p === '/opinion') return { route: 'opinion', param: '' };
+  if (p === '/jobs') return { route: 'jobs', param: '' };
+  if (p === '/special') return { route: 'special', param: '' };
+  if (p === '/search') {
+    const q = new URLSearchParams(window.location.search).get('q') || '';
+    return { route: 'search', param: q };
+  }
   if (p === '/about') return { route: 'about', param: '' };
   if (p === '/contact') return { route: 'contact', param: '' };
+  if (p === '/editorial-policy') return { route: 'editorial-policy', param: '' };
+  if (p === '/corrections-policy') return { route: 'corrections-policy', param: '' };
+  if (p === '/privacy-policy') return { route: 'privacy-policy', param: '' };
+  if (p === '/terms') return { route: 'terms', param: '' };
+  if (p === '/ad-policy') return { route: 'ad-policy', param: '' };
   return { route: 'home', param: '' };
 }
 
@@ -94,6 +110,7 @@ function AppContent() {
 
   const {
     lang,
+    ui,
     translateArticle,
     translateCategory,
     translateAdSlot,
@@ -143,8 +160,11 @@ function AppContent() {
       const permission = await Notification.requestPermission();
       if (permission === 'granted') {
         localStorage.setItem('dk_browser_notif_enabled', 'true');
-        new Notification('সংবাদী লাইভ নোটিফিকেশন চালু হয়েছে', {
-          body: 'নতুন সংবাদ প্রকাশিত হওয়ার সাথে সাথেই আপনি নোটিফিকেশন পাবেন।',
+        new Notification(ui('সংবাদী লাইভ নোটিফিকেশন চালু হয়েছে', 'Sangbadi Live Alerts Enabled'), {
+          body: ui(
+            'নতুন সংবাদ প্রকাশিত হওয়ার সাথে সাথেই আপনি নোটিফিকেশন পাবেন।',
+            'You will receive instant alerts whenever breaking stories are published.'
+          ),
           icon: '/assets/aistudio/Bengali_News_Globe_Emblem__1__3ee19f52.png',
         });
       } else {
@@ -198,7 +218,7 @@ function AppContent() {
       }).catch(() => {});
     }
 
-    setSubscribeToast('সংবাদী সাবস্ক্রাইব করা হয়েছে');
+    setSubscribeToast(ui('সংবাদী সাবস্ক্রাইব করা হয়েছে', 'Subscribed to Sangbadi Updates'));
     if (subscribeToastTimerRef.current) clearTimeout(subscribeToastTimerRef.current);
     subscribeToastTimerRef.current = setTimeout(() => {
       setSubscribeToast(null);
@@ -364,7 +384,7 @@ function AppContent() {
     ) {
       newlyPublished.slice(0, 2).forEach((art) => {
         try {
-          const notif = new Notification(`সংবাদী · ${art.categoryName || 'নতুন সংবাদ'}`, {
+          const notif = new Notification(`সংবাদী · ${art.categoryName || 'ব্রেকিং নিউজ'}`, {
             body: art.title,
             icon: art.featuredImage || '/assets/aistudio/Bengali_News_Globe_Emblem__1__3ee19f52.png',
             tag: `sangbadi-${art.id}`,
@@ -401,9 +421,12 @@ function AppContent() {
       else if (nextRoute === 'video') path = '/videos';
       else if (nextRoute === 'category') path = `/category/${encodeURIComponent(nextParam)}`;
       else if (nextRoute === 'article') path = `/article/${encodeURIComponent(nextParam)}`;
-      else if (nextRoute !== 'home') path = `/${nextRoute}`;
+      else if (nextRoute === 'author') path = `/author/${encodeURIComponent(nextParam)}`;
+      else if (nextRoute === 'search') {
+        path = nextParam ? `/search?q=${encodeURIComponent(nextParam)}` : '/search';
+      } else if (nextRoute !== 'home') path = `/${nextRoute}`;
 
-      if (window.location.pathname !== path) {
+      if (`${window.location.pathname}${window.location.search}` !== path) {
         window.history.pushState(null, '', path);
       }
     } catch {
@@ -546,6 +569,17 @@ function AppContent() {
       );
     }
 
+    if (route === 'author') {
+      return (
+        <AuthorProfilePage
+          authorParam={param}
+          articles={displayArticles}
+          adSlots={displayAdSlots}
+          onNavigate={handleNavigate}
+        />
+      );
+    }
+
     const staticTypeMap: Record<
       string,
       'about' | 'contact' | 'editorial' | 'corrections' | 'privacy' | 'terms' | 'ad-policy'
@@ -636,7 +670,7 @@ function AppContent() {
       {showNotifPrompt && route !== 'epaper' && (
         <div
           role="dialog"
-          aria-label="নোটিফিকেশন অনুমতি"
+          aria-label={ui('নোটিফিকেশন অনুমতি', 'Notification Permission')}
           className="fixed top-3 sm:top-4 left-1/2 -translate-x-1/2 z-[95] max-w-md w-[calc(100%-1.5rem)] bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 border-t-4 border-t-rose-800 shadow-2xl rounded-xs p-3.5 animate-in fade-in slide-in-from-top-4"
         >
           <div className="flex items-start gap-3">
@@ -646,10 +680,13 @@ function AppContent() {
             <div className="min-w-0 flex-1 space-y-2">
               <div>
                 <p className="text-xs font-bold text-stone-900 dark:text-stone-100">
-                  সংবাদী সংবাদ নোটিফিকেশন
+                  {ui('সংবাদী সংবাদ নোটিফিকেশন', 'Sangbadi Breaking News Alerts')}
                 </p>
                 <p className="text-[11px] text-stone-600 dark:text-stone-300 mt-0.5 leading-snug">
-                  নতুন সংবাদ প্রকাশিত হলেই আপনার ব্রাউজারে লাইভ নোটিফিকেশন পেতে চান?
+                  {ui(
+                    'নতুন সংবাদ প্রকাশিত হলেই আপনার ব্রাউজারে লাইভ নোটিফিকেশন পেতে চান?',
+                    'Would you like instant browser notifications when breaking news is published?'
+                  )}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -658,14 +695,14 @@ function AppContent() {
                   onClick={() => void handleNotifPromptYes()}
                   className="px-4 py-1.5 rounded bg-rose-900 hover:bg-rose-800 text-white text-xs font-bold cursor-pointer transition-colors"
                 >
-                  হ্যাঁ
+                  {ui('হ্যাঁ', 'Allow Alerts')}
                 </button>
                 <button
                   type="button"
                   onClick={handleNotifPromptNo}
                   className="px-4 py-1.5 rounded bg-stone-200 dark:bg-stone-800 hover:bg-stone-300 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200 text-xs font-bold cursor-pointer transition-colors"
                 >
-                  না
+                  {ui('না', 'No Thanks')}
                 </button>
               </div>
             </div>
@@ -683,12 +720,15 @@ function AppContent() {
                 <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
               )}
               <div className="min-w-0">
-                <p className="font-bold text-amber-300">
+                <p className="font-bold text-amber-300 tabular-nums">
                   {batchPosting
                     ? batchProgress
-                      ? `ব্যাকগ্রাউন্ডে অটো-পোস্ট চলছে (${toBn(batchProgress.current)}/${toBn(batchProgress.total)})`
-                      : 'ব্যাকগ্রাউন্ডে অটো-পোস্ট চলছে...'
-                    : 'অটো-পোস্ট সম্পন্ন'}
+                      ? ui(
+                          `ব্যাকগ্রাউন্ডে অটো-পোস্ট চলছে (${toBn(batchProgress.current)}/${toBn(batchProgress.total)})`,
+                          `Auto-Publishing in Background (${batchProgress.current}/${batchProgress.total})`
+                        )
+                      : ui('ব্যাকগ্রাউন্ডে অটো-পোস্ট চলছে...', 'Auto-Publishing in Background...')
+                    : ui('অটো-পোস্ট সম্পন্ন', 'Auto-Publishing Complete')}
                 </p>
                 <p className="text-[11px] text-stone-300 truncate mt-0.5">
                   {batchPosting ? batchProgress?.currentTitle || '' : batchSummary}
@@ -699,7 +739,7 @@ function AppContent() {
               <button
                 type="button"
                 onClick={clearBatchSummary}
-                aria-label="বন্ধ করুন"
+                aria-label={ui('বন্ধ করুন', 'Close')}
                 className="p-0.5 text-stone-400 hover:text-white cursor-pointer shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
@@ -712,7 +752,7 @@ function AppContent() {
               onClick={() => handleNavigate('admin')}
               className="px-2.5 py-1 rounded bg-rose-800 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
             >
-              অ্যাডমিন প্যানেলে যান
+              {ui('অ্যাডমিন প্যানেলে যান', 'Open Admin Panel')}
             </button>
             {batchPosting && (
               <button
@@ -721,7 +761,7 @@ function AppContent() {
                 className="px-2.5 py-1 rounded bg-stone-700 hover:bg-stone-600 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
               >
                 <Square className="w-2.5 h-2.5 fill-current" />
-                <span>থামান</span>
+                <span>{ui('থামান', 'Stop')}</span>
               </button>
             )}
           </div>

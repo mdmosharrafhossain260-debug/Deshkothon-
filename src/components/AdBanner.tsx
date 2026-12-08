@@ -150,6 +150,9 @@ export function AdBanner({
   if (hasNetworkCode && slot) {
     return (
       <div className={`mt-0 mb-2 ad-banner w-full flex flex-col items-center ${className}`}>
+        <span className="text-[9px] uppercase tracking-widest text-stone-400 dark:text-stone-500 mb-0.5 select-none">
+          {ui('বিজ্ঞাপন', 'Advertisement')}
+        </span>
         <div className={`${ratioContainerClass} overflow-hidden`}>
           <AdNetworkEmbed slot={slot} skipImpressionTrack />
         </div>
@@ -173,11 +176,14 @@ export function AdBanner({
 
   return (
     <div className={`mt-0 mb-2 ad-banner w-full flex flex-col items-center ${className}`}>
+      <span className="text-[9px] uppercase tracking-widest text-stone-400 dark:text-stone-500 mb-0.5 select-none">
+        {ui('বিজ্ঞাপন', 'Advertisement')}
+      </span>
       <div className={`${ratioContainerClass} overflow-hidden rounded-xs`}>
         <a
           href={isExternal ? href : '#'}
           target={isExternal ? '_blank' : undefined}
-          rel={isExternal ? 'noopener noreferrer' : undefined}
+          rel={isExternal ? 'noopener noreferrer sponsored' : undefined}
           onClick={(e) => {
             trackAnalyticsEvent({
               eventType: 'ad_click',
@@ -292,6 +298,9 @@ export function StickyBottomAd({
   return (
     <div className="fixed bottom-0 left-0 right-0 z-40 px-2 py-1 print:hidden pointer-events-none">
       <div className="max-w-[728px] w-full aspect-[728/90] mx-auto relative pointer-events-auto bg-stone-900/95 text-white border border-stone-700 shadow-2xl rounded-xs overflow-hidden flex items-center justify-between gap-2 px-3">
+        <span className="text-[9px] uppercase tracking-wider text-stone-400 shrink-0 hidden sm:inline">
+          {ui('বিজ্ঞাপন', 'Ad')}
+        </span>
         {isExternal ? (
           <a
             href={safeHref}

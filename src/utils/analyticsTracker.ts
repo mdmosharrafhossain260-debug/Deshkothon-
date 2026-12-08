@@ -103,9 +103,13 @@ function classifySourceFromString(raw: string): TrafficSourceKey | null {
   if (s.includes('youtube') || s === 'youtu.be' || s === 'yt') return 'youtube';
   if (s.includes('whatsapp') || s === 'wa.me') return 'whatsapp';
   if (s.includes('telegram') || s === 't.me') return 'telegram';
-  if (s.includes('bing') || s.includes('yahoo') || s.includes('duckduckgo')) return 'bing';
+  if (s.includes('bing') || s.includes('yahoo') || s === 'duckduckgo' || s.includes('duckduckgo')) return 'bing';
   if (s.includes('linkedin') || s === 'lnkd.in') return 'linkedin';
   if (s.includes('threads.net') || s === 'threads') return 'threads';
+  if (s.includes('reddit') || s === 'redd.it') return 'reddit';
+  if (s.includes('flipboard')) return 'flipboard';
+  if (s.includes('substack')) return 'substack';
+  if (s.includes('quora')) return 'quora';
   return null;
 }
 
@@ -238,7 +242,7 @@ export interface SourceMeta {
 export const SOURCE_META_MAP: Record<string, SourceMeta> = {
   google: {
     key: 'google',
-    label: 'গুগল সার্চ ও নিউজ',
+    label: 'গুগল সার্চ ও গুগল নিউজ',
     badgeColor: 'bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300',
     barColor: 'bg-blue-600',
   },
@@ -262,7 +266,7 @@ export const SOURCE_META_MAP: Record<string, SourceMeta> = {
   },
   twitter: {
     key: 'twitter',
-    label: 'এক্স / টুইটার',
+    label: 'এক্স (টুইটার)',
     badgeColor: 'bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300',
     barColor: 'bg-sky-500',
   },
@@ -286,13 +290,13 @@ export const SOURCE_META_MAP: Record<string, SourceMeta> = {
   },
   bing: {
     key: 'bing',
-    label: 'বিং / ইয়াহু / সার্চ',
+    label: 'বিং / ইয়াহু / ডাকডাকগো',
     badgeColor: 'bg-teal-100 text-teal-800 dark:bg-teal-950/70 dark:text-teal-300',
     barColor: 'bg-teal-600',
   },
   linkedin: {
     key: 'linkedin',
-    label: 'লিঙ্কডইন',
+    label: 'লিংকডইন',
     badgeColor: 'bg-blue-100 text-blue-900 dark:bg-blue-950/70 dark:text-blue-200',
     barColor: 'bg-blue-800',
   },
@@ -302,6 +306,30 @@ export const SOURCE_META_MAP: Record<string, SourceMeta> = {
     badgeColor: 'bg-neutral-200 text-neutral-900 dark:bg-neutral-800 dark:text-neutral-200',
     barColor: 'bg-neutral-600',
   },
+  reddit: {
+    key: 'reddit',
+    label: 'রেডিট',
+    badgeColor: 'bg-orange-100 text-orange-800 dark:bg-orange-950/70 dark:text-orange-300',
+    barColor: 'bg-orange-600',
+  },
+  flipboard: {
+    key: 'flipboard',
+    label: 'ফ্লিপবোর্ড',
+    badgeColor: 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300',
+    barColor: 'bg-rose-600',
+  },
+  substack: {
+    key: 'substack',
+    label: 'সাবস্ট্যাক',
+    badgeColor: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300',
+    barColor: 'bg-amber-600',
+  },
+  quora: {
+    key: 'quora',
+    label: 'কোরা',
+    badgeColor: 'bg-red-100 text-red-900 dark:bg-red-950/70 dark:text-red-300',
+    barColor: 'bg-red-700',
+  },
   direct: {
     key: 'direct',
     label: 'সরাসরি ভিজিট',
@@ -310,7 +338,7 @@ export const SOURCE_META_MAP: Record<string, SourceMeta> = {
   },
   other: {
     key: 'other',
-    label: 'অন্যান্য রেফারার ডোমেইন',
+    label: 'অন্যান্য রেফারাল ডোমেইন',
     badgeColor: 'bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300',
     barColor: 'bg-purple-600',
   },

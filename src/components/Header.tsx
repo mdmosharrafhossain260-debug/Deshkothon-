@@ -341,9 +341,14 @@ export function Header({
                   className="w-full h-full object-cover opacity-90 group-hover:scale-[1.02] group-hover:opacity-100 transition-all duration-300"
                 />
                 <div className="absolute inset-0 bg-gradient-to-r from-stone-950/85 via-stone-950/45 to-stone-950/20 flex items-center justify-between gap-3 px-3.5 sm:px-5">
-                  <span className="text-[11px] sm:text-sm font-serif font-bold text-white line-clamp-1 drop-shadow-xs">
-                    {customLabel}
-                  </span>
+                  <div className="min-w-0">
+                    <span className="block text-[9px] uppercase tracking-widest text-stone-300 font-sans">
+                      {ui('বিজ্ঞাপন', 'Advertisement')}
+                    </span>
+                    <span className="text-[11px] sm:text-sm font-serif font-bold text-white line-clamp-1 drop-shadow-xs">
+                      {customLabel}
+                    </span>
+                  </div>
                   <span className="px-2.5 sm:px-3 py-1 bg-rose-700 group-hover:bg-rose-600 text-white text-[10px] sm:text-xs font-bold rounded-xs shrink-0 transition-colors shadow-xs">
                     {ui('বিস্তারিত', 'Details')}
                   </span>
@@ -494,10 +499,10 @@ export function Header({
                       type="button"
                       onClick={onToggleSubscribe}
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-bold whitespace-nowrap cursor-pointer shadow-2xs transition-colors border border-rose-800/35 dark:border-rose-500/40 bg-[#cc0000] text-white hover:bg-[#b30000]"
-                      aria-label="সাবস্ক্রাইব"
-                      title="সংবাদী সাবস্ক্রাইব করুন"
+                      aria-label={ui('সাবস্ক্রাইব', 'Subscribe')}
+                      title={ui('সংবাদী সাবস্ক্রাইব করুন', 'Subscribe to Sangbadi')}
                     >
-                      <span>সাবস্ক্রাইব</span>
+                      <span>{ui('সাবস্ক্রাইব', 'Subscribe')}</span>
                     </button>
                   )}
                 </div>
@@ -585,10 +590,10 @@ export function Header({
                   type="button"
                   onClick={onToggleSubscribe}
                   className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10.5px] font-bold whitespace-nowrap cursor-pointer mr-0.5 transition-colors bg-[#cc0000] hover:bg-[#b30000] text-white"
-                  aria-label="সাবস্ক্রাইব"
-                  title="সংবাদী সাবস্ক্রাইব করুন"
+                  aria-label={ui('সাবস্ক্রাইব', 'Subscribe')}
+                  title={ui('সংবাদী সাবস্ক্রাইব করুন', 'Subscribe to Sangbadi')}
                 >
-                  <span>সাবস্ক্রাইব</span>
+                  <span>{ui('সাবস্ক্রাইব', 'Subscribe')}</span>
                 </button>
               )}
 
@@ -887,10 +892,10 @@ export function Header({
                   type="button"
                   onClick={onToggleSubscribe}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold whitespace-nowrap transition-colors shadow-2xs cursor-pointer bg-[#cc0000] hover:bg-[#b30000] text-white"
-                  aria-label="সাবস্ক্রাইব"
-                  title="সংবাদী সাবস্ক্রাইব করুন"
+                  aria-label={ui('সাবস্ক্রাইব', 'Subscribe')}
+                  title={ui('সংবাদী সাবস্ক্রাইব করুন', 'Subscribe to Sangbadi')}
                 >
-                  <span>সাবস্ক্রাইব</span>
+                  <span>{ui('সাবস্ক্রাইব', 'Subscribe')}</span>
                 </button>
               </div>
             )}

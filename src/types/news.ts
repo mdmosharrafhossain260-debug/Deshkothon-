@@ -28,9 +28,19 @@ export interface Article {
   imagePhotographer?: string;
   categoryId: string;
   categoryName: string;
+  authorId?: string;
   authorName: string;
   authorDesignation?: string;
   authorAvatar?: string;
+  authorBio?: string;
+  sourceName?: string;
+  sourceUrl?: string;
+  keyTakeaways?: string[];
+  originalAnalysis?: string;
+  factCheckedBy?: string;
+  correctionNote?: string;
+  isSponsored?: boolean;
+  isAutoPublished?: boolean;
   publishedAt: string;
   updatedAt?: string;
   status?: string;
@@ -133,6 +143,9 @@ export interface SiteSettings {
   whatsappChannelUrl?: string;
   affiliatesEnabled?: boolean;
   affiliatesSeeded?: boolean;
+  autoSearchEnabled?: boolean;
+  autoSearchIntervalMinutes?: number;
+  indexNowKey?: string;
 }
 
 export interface CommentItem {
@@ -212,6 +225,10 @@ export type TrafficSourceKey =
   | 'bing'
   | 'linkedin'
   | 'threads'
+  | 'reddit'
+  | 'flipboard'
+  | 'substack'
+  | 'quora'
   | 'direct'
   | 'other';
 
@@ -255,6 +272,7 @@ export type PageRoute =
   | 'latest'
   | 'category'
   | 'article'
+  | 'author'
   | 'search'
   | 'epaper'
   | 'photo-gallery'

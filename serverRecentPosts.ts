@@ -23,10 +23,10 @@ export interface RecentPostsCheckResult {
 }
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
-const REQUEST_TIMEOUT_MS = 4000;
-const MAX_SITE_CHECK_MS = 6000;
+const REQUEST_TIMEOUT_MS = 7000;
+const MAX_SITE_CHECK_MS = 11500;
 const ONE_HOUR_MS = 60 * 60 * 1000;
-const CLOCK_SKEW_BUFFER_MS = 5 * 60 * 1000;
+const CLOCK_SKEW_BUFFER_MS = 15 * 60 * 1000;
 
 function isPrivateOrBlockedIpv4(ip: string): boolean {
   const parts = ip.split('.').map(Number);
@@ -134,7 +134,7 @@ async function fetchSafeText(
   timeoutMs = REQUEST_TIMEOUT_MS
 ): Promise<{ finalUrl: URL; contentType: string; text: string } | null> {
   let currentUrl = initialUrl;
-  for (let hop = 0; hop < 4; hop++) {
+  for (let hop = 0; hop < 6; hop++) {
     const res = await fetch(currentUrl.toString(), {
       method: 'GET',
       redirect: 'manual',
@@ -143,7 +143,7 @@ async function fetchSafeText(
         'User-Agent':
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
         Accept: acceptHeader,
-        'Accept-Language': 'bn-BD,bn;q=0.9,en-US;q=0.8,en;q=0.7',
+        'Accept-Language': 'bn-BD,bn;q=0.95,en-US;q=0.85,en;q=0.75',
       },
     });
 
@@ -252,18 +252,33 @@ function bnDigitsToAscii(str: string): string {
   return str.replace(/[০-৯]/g, (ch) => BN_DIGITS[ch] ?? ch);
 }
 
+const BN_MONTH_MAP: Array<[RegExp, string]> = [
+  [/জানু(?:য়ারি|য়ারি|য়ারী|য়ারী)/g, 'January'],
+  [/ফেব্রু(?:য়ারি|য়ারি|য়ারী|য়ারী)/g, 'February'],
+  [/মার্চ/g, 'March'],
+  [/এপ্রিল/g, 'April'],
+  [/মে/g, 'May'],
+  [/জুন/g, 'June'],
+  [/জুলাই/g, 'July'],
+  [/আগ(?:স্ট|ষ্ট)/g, 'August'],
+  [/সেপ্টেম্বর/g, 'September'],
+  [/অক্টোবর/g, 'October'],
+  [/নভেম্বর/g, 'November'],
+  [/ডিসেম্বর/g, 'December'],
+];
+
 function parseTimestampMs(raw: string, nowMs: number): number | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
 
-  const ascii = bnDigitsToAscii(trimmed);
+  let ascii = bnDigitsToAscii(trimmed);
 
-  // Relative English: "just now", "moments ago", "5 minutes ago", "12 mins ago", "45 seconds ago"
-  if (/^(just now|moments? ago|a few seconds ago|এইমাত্র|কিছুক্ষণ আগে|সদ্য)$/i.test(ascii)) {
+  // Relative English & Bengali: "just now", "5m ago", "12 মি. আগে", "১৫ মিনিট পূর্বে", "১ ঘণ্টা আগে"
+  if (/^(just now|moments? ago|a few seconds ago|এইমাত্র|কিছুক্ষণ আগে|সদ্য|এখনই)$/i.test(ascii)) {
     return nowMs - 30_000;
   }
-  const relSecEn = ascii.match(/(\d+)\s*(?:seconds?|secs?)\s*ago/i);
-  if (relSecEn) {
+  const relSecEn = ascii.match(/(\d+)\s*(?:seconds?|secs?|s)\s*(?:ago)?/i);
+  if (relSecEn && /\bago\b/i.test(ascii)) {
     return nowMs - Number(relSecEn[1]) * 1000;
   }
   const relMinEn = ascii.match(/(\d+)\s*(?:minutes?|mins?|m)\s*ago/i);
@@ -275,25 +290,62 @@ function parseTimestampMs(raw: string, nowMs: number): number | null {
     return nowMs - Number(relHrEn[1]) * 3_600_000;
   }
 
-  // Relative Bengali: "১২ মিনিট আগে", "৪০ সেকেন্ড আগে", "১ ঘণ্টা আগে"
-  const relSecBn = ascii.match(/(\d+)\s*সেকেন্ড\s*আগে/);
+  const relSecBn = ascii.match(/(\d+)\s*(?:সেকেন্ড|সে\.?)\s*(?:আগে|পূর্বে)/);
   if (relSecBn) {
     return nowMs - Number(relSecBn[1]) * 1000;
   }
-  const relMinBn = ascii.match(/(\d+)\s*মিনিট\s*আগে/);
+  const relMinBn = ascii.match(/(\d+)\s*(?:মিনিট|মি\.?)\s*(?:আগে|পূর্বে)/);
   if (relMinBn) {
     return nowMs - Number(relMinBn[1]) * 60_000;
   }
-  const relHrBn = ascii.match(/(\d+)\s*(?:ঘণ্টা|ঘন্টা)\s*আগে/);
+  const relHrBn = ascii.match(/(\d+)\s*(?:ঘণ্টা|ঘন্টা|ঘ\.?)\s*(?:আগে|পূর্বে)/);
   if (relHrBn) {
     return nowMs - Number(relHrBn[1]) * 3_600_000;
   }
 
-  // Standard ISO / RFC2822 / GMT date
+  // Translate Bengali calendar month names and AM/PM markers if present
+  for (const [pattern, enMonth] of BN_MONTH_MAP) {
+    ascii = ascii.replace(pattern, enMonth);
+  }
+  ascii = ascii
+    .replace(/প্রকাশ\s*[:：]\s*/g, '')
+    .replace(/আপডেট\s*[:：]\s*/g, '')
+    .replace(/এএম/g, 'AM')
+    .replace(/পিএম/g, 'PM')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // Check if string has explicit timezone indicator (Z, GMT, UTC, +HH:MM, -HH:MM, +HHMM)
+  const hasExplicitTz = /(?:Z|GMT|UTC|[+-]\d{2}:?\d{2})$/i.test(ascii) || /\b(?:GMT|UTC)\b/i.test(ascii);
+
+  // If no explicit timezone on a Bangladesh portal timestamp (e.g. "2026-12-07 22:10:00" or "7 December 2026, 22:10"),
+  // Node parses naive dates as UTC, which can falsely look 6 hours in the future for Dhaka (UTC+6).
+  // Try Dhaka (+06:00) when naive parse looks in the future or matches common SQL/ISO naive formats.
+  const naiveSqlOrIso = /^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}(?::\d{2})?$/.test(ascii);
+  if (naiveSqlOrIso) {
+    const dhakaMs = Date.parse(`${ascii.replace(' ', 'T')}+06:00`);
+    if (!Number.isNaN(dhakaMs)) return dhakaMs;
+  }
+
   const parsed = Date.parse(ascii);
   if (!Number.isNaN(parsed)) {
+    if (!hasExplicitTz && parsed > nowMs + CLOCK_SKEW_BUFFER_MS) {
+      const dhakaAdjusted = Date.parse(`${ascii} GMT+0600`);
+      if (!Number.isNaN(dhakaAdjusted) && dhakaAdjusted <= nowMs + CLOCK_SKEW_BUFFER_MS) {
+        return dhakaAdjusted;
+      }
+    }
     return parsed;
   }
+
+  // Handle "DD Month YYYY, HH:MM" -> strip comma and parse as Dhaka (+06:00)
+  const dmMatch = ascii.match(/(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})(?:[,.\s]+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?))?/i);
+  if (dmMatch) {
+    const candidate = `${dmMatch[2]} ${dmMatch[1]}, ${dmMatch[3]} ${dmMatch[4] || '00:00'} GMT+0600`;
+    const ms = Date.parse(candidate);
+    if (!Number.isNaN(ms)) return ms;
+  }
+
   return null;
 }
 
@@ -392,7 +444,7 @@ function parseRssOrAtom(xml: string, baseUrl: URL, nowMs: number, sourceLabel: s
         publishedMs: ms,
         minutesAgo: Math.max(0, Math.round((nowMs - ms) / 60_000)),
         excerpt: '',
-        sourceMethod: 'নিউজ সাইটম্যাপ',
+        sourceMethod: 'News Sitemap',
       });
     }
   }
@@ -441,7 +493,7 @@ function parseWpJson(rawText: string, baseUrl: URL, nowMs: number): DiscoveredPo
           publishedMs: ms,
           minutesAgo: Math.max(0, Math.round((nowMs - ms) / 60_000)),
           excerpt,
-          sourceMethod: 'ওয়ার্ডপ্রেস API',
+          sourceMethod: 'WordPress API',
         });
       }
     }
@@ -514,7 +566,7 @@ function parseHtmlPosts(html: string, baseUrl: URL, nowMs: number): {
             publishedMs: ms,
             minutesAgo: Math.max(0, Math.round((nowMs - ms) / 60_000)),
             excerpt: stripTagsAndClean(String(n.description || ''), 220),
-            sourceMethod: 'ওয়েব মেটাডাটা',
+            sourceMethod: 'Web Metadata',
           });
         }
       }
@@ -523,13 +575,89 @@ function parseHtmlPosts(html: string, baseUrl: URL, nowMs: number): {
     }
   }
 
-  // 3. <article> / card blocks with <time datetime="..."> or relative time text
-  const articleBlocks = html.match(/<(?:article|li|div)\b[^>]*>[\s\S]{30,2200}?<\/(?:article|li|div)>/gi) || [];
-  for (const block of articleBlocks.slice(0, 120)) {
-    const timeAttrMatch = block.match(/<time\b[^>]*datetime=["']([^"']+)["'][^>]*>/i);
+  // 3. __NEXT_DATA__ embedded JSON stories (common on modern Bangladeshi Next.js portals)
+  const nextDataMatch = html.match(/<script\b[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i);
+  if (nextDataMatch?.[1]) {
+    try {
+      const nextJson = JSON.parse(nextDataMatch[1]);
+      const seenNext = new Set<string>();
+      const walkNext = (node: unknown, depth: number) => {
+        if (!node || depth > 7) return;
+        if (Array.isArray(node)) {
+          for (const el of node.slice(0, 60)) walkNext(el, depth + 1);
+          return;
+        }
+        if (typeof node === 'object') {
+          const obj = node as Record<string, unknown>;
+          const rawTitle =
+            (typeof obj.headline === 'string' && obj.headline) ||
+            (typeof obj.title === 'string' && obj.title) ||
+            '';
+          const rawLink =
+            (typeof obj.url === 'string' && obj.url) ||
+            (typeof obj.slug === 'string' && obj.slug) ||
+            (typeof obj.canonical_url === 'string' && obj.canonical_url) ||
+            (typeof obj['canonical-url'] === 'string' && obj['canonical-url']) ||
+            '';
+          const dateVal =
+            obj['published-at'] ||
+            obj.published_at ||
+            obj.publishedAt ||
+            obj.publish_date ||
+            obj.updated_at ||
+            obj.datePublished ||
+            obj.created_at;
+
+          if (rawTitle && rawLink && dateVal) {
+            const title = stripTagsAndClean(rawTitle, 240);
+            const safeUrl = toSafeHttpUrl(rawLink, baseUrl);
+            const ms =
+              typeof dateVal === 'number'
+                ? dateVal > 1e12
+                  ? dateVal
+                  : dateVal * 1000
+                : typeof dateVal === 'string'
+                ? parseTimestampMs(dateVal, nowMs)
+                : null;
+            if (title.length >= 10 && safeUrl && ms !== null && !seenNext.has(safeUrl)) {
+              seenNext.add(safeUrl);
+              posts.push({
+                title,
+                url: safeUrl,
+                publishedAtIso: new Date(ms).toISOString(),
+                publishedMs: ms,
+                minutesAgo: Math.max(0, Math.round((nowMs - ms) / 60_000)),
+                excerpt: stripTagsAndClean(
+                  String(obj.subheadline || obj.summary || obj.excerpt || obj.description || ''),
+                  220
+                ),
+                sourceMethod: 'Next.js Metadata',
+              });
+            }
+          }
+          for (const v of Object.values(obj).slice(0, 40)) {
+            if (v && typeof v === 'object') walkNext(v, depth + 1);
+          }
+        }
+      };
+      walkNext(nextJson, 0);
+    } catch {
+      // ignore invalid __NEXT_DATA__
+    }
+  }
+
+  // 4. <article> blocks first (rarely nested), then <li>/<div> blocks with <time> or relative Bengali/English timestamp
+  const articleTagBlocks = html.match(/<article\b[^>]*>[\s\S]{30,3500}?<\/article>/gi) || [];
+  const cardBlocks = html.match(/<(?:li|div)\b[^>]*>[\s\S]{30,2200}?<\/(?:li|div)>/gi) || [];
+  const combinedBlocks = [...articleTagBlocks.slice(0, 80), ...cardBlocks.slice(0, 120)];
+
+  for (const block of combinedBlocks) {
+    const timeAttrMatch =
+      block.match(/<time\b[^>]*datetime=["']([^"']+)["'][^>]*>/i) ||
+      block.match(/data-(?:published|time|timestamp)=["']([^"']+)["']/i);
     const timeBodyMatch = block.match(/<time\b[^>]*>([\s\S]*?)<\/time>/i);
     const relInlineMatch = block.match(
-      /(?:[০-৯0-9]+\s*(?:মিনিট|সেকেন্ড|ঘণ্টা|ঘন্টা)\s*আগে|[০-৯0-9]+\s*(?:minutes?|mins?|seconds?|secs?|hours?|hrs?)\s*ago|এইমাত্র|just now)/i
+      /(?:[০-৯0-9]+\s*(?:মিনিট|মি\.|সেকেন্ড|ঘণ্টা|ঘন্টা)\s*(?:আগে|পূর্বে)|[০-৯0-9]+\s*(?:minutes?|mins?|seconds?|secs?|hours?|hrs?)\s*ago|এইমাত্র|সদ্য|just now)/i
     );
     const dateCandidate = timeAttrMatch?.[1] || timeBodyMatch?.[1] || relInlineMatch?.[0] || '';
     if (!dateCandidate) continue;
@@ -550,7 +678,7 @@ function parseHtmlPosts(html: string, baseUrl: URL, nowMs: number): {
         publishedMs: ms,
         minutesAgo: Math.max(0, Math.round((nowMs - ms) / 60_000)),
         excerpt: '',
-        sourceMethod: 'ওয়েব পেজ',
+        sourceMethod: 'Web Page',
       });
     }
   }
@@ -582,20 +710,31 @@ export async function checkRecentPostsForWebsite(rawUrl: string): Promise<Recent
   const bareHost = safeUrl.hostname.replace(/^www\./i, '');
   const cleanPath = safeUrl.pathname.replace(/\/+$/, '');
   const subpathPrefix = cleanPath && cleanPath !== '/' ? `${origin}${cleanPath}` : '';
-  const googleNewsFeedUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(
+  const googleNewsBdBnUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(
     `site:${bareHost}`
   )}&hl=bn&gl=BD&ceid=BD:bn`;
+  const googleNewsBdEnUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(
+    `site:${bareHost}`
+  )}&hl=en-BD&gl=BD&ceid=BD:en`;
 
   const initialProbes = Array.from(
     new Set([
-      googleNewsFeedUrl,
+      googleNewsBdBnUrl,
+      googleNewsBdEnUrl,
       ...(subpathPrefix
-        ? [`${subpathPrefix}/rss.xml`, `${subpathPrefix}/feed`]
+        ? [`${subpathPrefix}/rss.xml`, `${subpathPrefix}/feed`, `${subpathPrefix}/rss`]
         : []),
       `${origin}/feed`,
+      `${origin}/feed/`,
+      `${origin}/rss`,
       `${origin}/rss.xml`,
+      `${origin}/rss/rss.xml`,
+      `${origin}/bangla/rss.xml`,
+      `${origin}/latest/rss`,
+      `${origin}/atom.xml`,
       `${origin}/news-sitemap.xml`,
-      `${origin}/wp-json/wp/v2/posts?per_page=20&_fields=id,date_gmt,date,link,title,excerpt`,
+      `${origin}/sitemap-news.xml`,
+      `${origin}/wp-json/wp/v2/posts?per_page=30&_fields=id,date_gmt,date,link,title,excerpt`,
     ])
   );
 
@@ -610,7 +749,7 @@ export async function checkRecentPostsForWebsite(rawUrl: string): Promise<Recent
         const wp = parseWpJson(resp.text, resp.finalUrl, nowMs);
         if (wp.length > 0) {
           collected.push(...wp);
-          checkedSources.add('ওয়ার্ডপ্রেস API');
+          checkedSources.add('WordPress API');
         }
       } else if (
         resp.contentType.includes('xml') ||
@@ -621,7 +760,7 @@ export async function checkRecentPostsForWebsite(rawUrl: string): Promise<Recent
           resp.text,
           resp.finalUrl,
           nowMs,
-          isGoogleNews ? 'গুগল নিউজ ফিড' : 'RSS ফিড'
+          isGoogleNews ? 'Google News Feed' : 'RSS Feed'
         );
         if (xmlPosts.length > 0) {
           if (isGoogleNews) {
@@ -630,7 +769,7 @@ export async function checkRecentPostsForWebsite(rawUrl: string): Promise<Recent
             }
           }
           collected.push(...xmlPosts);
-          checkedSources.add(isGoogleNews ? 'গুগল নিউজ ইনডেক্স' : 'RSS ফিড');
+          checkedSources.add(isGoogleNews ? 'Google News Index' : 'RSS Feed');
         }
       }
     } catch {
@@ -655,20 +794,20 @@ export async function checkRecentPostsForWebsite(rawUrl: string): Promise<Recent
       const wp = parseWpJson(primary.text, primary.finalUrl, nowMs);
       if (wp.length > 0) {
         collected.push(...wp);
-        checkedSources.add('ওয়ার্ডপ্রেস API');
+        checkedSources.add('WordPress API');
       }
     } else if (
       primary.contentType.includes('xml') ||
       trimmedPrimary.startsWith('<?xml') ||
       /<(rss|feed|urlset)\b/i.test(trimmedPrimary.slice(0, 500))
     ) {
-      const xmlPosts = parseRssOrAtom(primary.text, primary.finalUrl, nowMs, 'RSS/XML ফিড');
+      const xmlPosts = parseRssOrAtom(primary.text, primary.finalUrl, nowMs, 'RSS/XML Feed');
       if (xmlPosts.length > 0) {
         collected.push(...xmlPosts);
-        checkedSources.add('RSS/XML ফিড');
+        checkedSources.add('RSS/XML Feed');
       }
     } else {
-      checkedSources.add('ওয়েব পেজ');
+      checkedSources.add('Web Page');
       const { posts: htmlPosts, feedLinks } = parseHtmlPosts(primary.text, primary.finalUrl, nowMs);
       collected.push(...htmlPosts);
       discoveredFeeds.push(...feedLinks);
@@ -689,25 +828,29 @@ export async function checkRecentPostsForWebsite(rawUrl: string): Promise<Recent
   const extraFeeds = discoveredFeeds.filter((f) => !initialProbes.includes(f)).slice(0, 3);
   if (extraFeeds.length > 0 && collected.length < 5) {
     await Promise.race([
-      Promise.allSettled(extraFeeds.map((f) => probeTarget(f, 2500))),
-      new Promise<void>((resolve) => setTimeout(resolve, 2600)),
+      Promise.allSettled(extraFeeds.map((f) => probeTarget(f, 3000))),
+      new Promise<void>((resolve) => setTimeout(resolve, 3100)),
     ]);
   }
 
   if (!primarySucceeded && collected.length === 0) {
-    throw new Error('ওয়েবসাইটটি থেকে তথ্য সংগ্রহ করা যায়নি। লিংকটি সঠিক ও উন্মুক্ত কি না যাচাই করুন।');
+    throw new Error('Unable to fetch stories from this portal. Verify the URL is accessible.');
   }
 
   // Deduplicate by normalized URL or title, preferring newest/richest entry
   const dedupedMap = new Map<string, DiscoveredPost>();
   for (const post of collected) {
     if (post.publishedMs > nowMs + CLOCK_SKEW_BUFFER_MS) continue;
-    const normUrl = post.url.replace(/\/+$/, '').toLowerCase();
-    const normTitle = post.title.toLowerCase();
+    const clampedMs = Math.min(post.publishedMs, nowMs);
+    const normalizedPost = clampedMs === post.publishedMs
+      ? post
+      : { ...post, publishedMs: clampedMs, publishedAtIso: new Date(clampedMs).toISOString(), minutesAgo: 0 };
+    const normUrl = normalizedPost.url.replace(/\/+$/, '').toLowerCase();
+    const normTitle = normalizedPost.title.toLowerCase();
     const key = `${normUrl}::${normTitle}`;
     const existing = dedupedMap.get(key);
-    if (!existing || post.publishedMs > existing.publishedMs) {
-      dedupedMap.set(key, post);
+    if (!existing || normalizedPost.publishedMs > existing.publishedMs) {
+      dedupedMap.set(key, normalizedPost);
     }
   }
 
@@ -721,7 +864,7 @@ export async function checkRecentPostsForWebsite(rawUrl: string): Promise<Recent
     windowMinutes: 60,
     countLast60Min: postsLast60Min.length,
     postsLast60Min,
-    latestPostsSample: allSorted.slice(0, 6),
+    latestPostsSample: allSorted.slice(0, 30),
     checkedSources: Array.from(checkedSources),
   };
 }
@@ -740,9 +883,9 @@ export async function checkRecentPostsForWebsitesBatch(
   windowMinutes: number;
   results: BatchWebsiteCheckItem[];
 }> {
-  const cleanUrls = urls.map((u) => u.trim()).filter(Boolean).slice(0, 25);
+  const cleanUrls = urls.map((u) => u.trim()).filter(Boolean).slice(0, 50);
   const results: BatchWebsiteCheckItem[] = new Array(cleanUrls.length);
-  const CONCURRENCY = 10;
+  const CONCURRENCY = 5;
 
   for (let start = 0; start < cleanUrls.length; start += CONCURRENCY) {
     const chunk = cleanUrls.slice(start, start + CONCURRENCY);
@@ -756,7 +899,7 @@ export async function checkRecentPostsForWebsitesBatch(
           results[idx] = {
             requestedUrl: url,
             ok: false,
-            error: err instanceof Error ? err.message : 'তথ্য সংগ্রহ করা যায়নি।',
+            error: err instanceof Error ? err.message : 'Unable to fetch portal.',
           };
         }
       })
@@ -784,7 +927,7 @@ export async function fetchArticleContentForRewrite(rawUrl: string): Promise<Ext
     const resp = await fetchSafeText(
       safeUrl,
       'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      4500
+      6000
     );
     if (!resp) {
       return { fetchedOk: false, finalUrl: safeUrl.toString(), pageTitle: '', description: '', paragraphs: [] };
@@ -799,27 +942,56 @@ export async function fetchArticleContentForRewrite(rawUrl: string): Promise<Ext
       html.match(/<meta[^>]+(?:name|property)=["'](?:description|og:description)["'][^>]+content=["']([^"']+)["']/i)?.[1] ||
       '';
 
+    const paragraphs: string[] = [];
+    const seen = new Set<string>();
+
+    // Extract structured articleBody from JSON-LD if available
+    const ldScripts = html.match(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi) || [];
+    for (const script of ldScripts) {
+      try {
+        const inner = script.replace(/^<script[^>]*>/i, '').replace(/<\/script>$/i, '').trim();
+        const json = JSON.parse(inner);
+        const nodes: Record<string, unknown>[] = [];
+        collectJsonLdNodes(json, nodes);
+        for (const n of nodes) {
+          if (typeof n.articleBody === 'string' && n.articleBody.trim().length > 80) {
+            const chunks = n.articleBody
+              .split(/\n+|\.\s+(?=[A-Z])/)
+              .map((s) => stripTagsAndClean(s, 800))
+              .filter((s) => s.length >= 40);
+            for (const c of chunks.slice(0, 12)) {
+              if (!seen.has(c)) {
+                seen.add(c);
+                paragraphs.push(c);
+              }
+            }
+          }
+        }
+      } catch {
+        // ignore invalid JSON-LD
+      }
+    }
+
     // Remove script/style/noscript/nav/footer noise before collecting paragraphs
     const cleanedHtml = html
       .replace(/<(script|style|noscript|svg|nav|header|footer|aside)\b[\s\S]*?<\/\1>/gi, ' ');
 
-    const paragraphs: string[] = [];
-    const seen = new Set<string>();
-
-    // Prefer <article> body first if available
-    const articleMatch = cleanedHtml.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i);
+    // Prefer <article> or <main> body first if available
+    const articleMatch =
+      cleanedHtml.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i) ||
+      cleanedHtml.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
     const searchScope = articleMatch?.[1] || cleanedHtml;
 
     const pMatches = searchScope.match(/<p\b[^>]*>([\s\S]*?)<\/p>/gi) || [];
     for (const pTag of pMatches) {
       const text = stripTagsAndClean(pTag, 800);
       if (text.length < 35) continue;
-      if (/cookie|privacy policy|copyright|সর্বস্বত্ব সংরক্ষিত|বিজ্ঞাপন/i.test(text)) continue;
+      if (/cookie|privacy policy|copyright|terms of use|all rights reserved|subscribe now|sign up/i.test(text)) continue;
       if (!seen.has(text)) {
         seen.add(text);
         paragraphs.push(text);
       }
-      if (paragraphs.length >= 16) break;
+      if (paragraphs.length >= 20) break;
     }
 
     return {

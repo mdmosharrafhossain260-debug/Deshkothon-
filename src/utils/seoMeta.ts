@@ -1,37 +1,19 @@
 import type { Article, Category, PageRoute, SiteSettings } from '../types/news';
+import { resolveAuthorProfile } from '../data/authors';
+
+const EN_STOPWORDS = new Set([
+  'the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'can', 'had', 'her', 'was',
+  'one', 'our', 'out', 'day', 'get', 'has', 'him', 'his', 'how', 'man', 'new', 'now',
+  'old', 'see', 'two', 'way', 'who', 'did', 'its', 'let', 'put', 'say', 'she', 'too',
+  'use', 'with', 'that', 'this', 'from', 'they', 'will', 'have', 'more', 'when', 'what',
+  'were', 'said', 'about', 'after', 'into', 'over', 'year', 'years', 'news', 'report',
+  'says', 'amid', 'could', 'would', 'should', 'their', 'there', 'which', 'while', 'where',
+]);
 
 const BN_STOPWORDS = new Set([
-  'এবং',
-  'ও',
-  'বা',
-  'করে',
-  'করেছে',
-  'করেছেন',
-  'করেন',
-  'হয়',
-  'হয়েছে',
-  'হবে',
-  'থেকে',
-  'নিয়ে',
-  'জন্য',
-  'মধ্যে',
-  'দিয়ে',
-  'পর',
-  'আগে',
-  'নতুন',
-  'আজ',
-  'গত',
-  'এই',
-  'সেই',
-  'তার',
-  'তাদের',
-  'তিনি',
-  'বলেন',
-  'বলেছেন',
-  'জানান',
-  'জানিয়েছেন',
-  'সংবাদ',
-  'খবর',
+  'এবং', 'ও', 'বা', 'করে', 'করেছে', 'করেছেন', 'করেন', 'হয়', 'হয়েছে', 'হবে',
+  'থেকে', 'নিয়ে', 'জন্য', 'মধ্যে', 'দিয়ে', 'পর', 'আগে', 'নতুন', 'আজ', 'গত',
+  'এই', 'সেই', 'তার', 'তাদের', 'তিনি', 'বলেন', 'বলেছেন', 'জানান', 'জানিয়েছেন', 'সংবাদ', 'খবর',
 ]);
 
 export function buildSeoSlug(title: string, fallbackId: string): string {
@@ -76,7 +58,7 @@ export function autoEnrichArticleSeo(input: {
   imageAlt: string;
 } {
   const title = input.title.trim();
-  const categoryName = input.categoryName.trim() || 'সংবাদ';
+  const categoryName = input.categoryName.trim() || 'বাংলাদেশ';
   const cleanContent = input.content.replace(/\s+/g, ' ').trim();
 
   // 1. Clean URL slug (auto-upgrade plain id-only slugs or empty slugs)
@@ -86,20 +68,20 @@ export function autoEnrichArticleSeo(input: {
     ? buildSeoSlug(title, input.id || String(Date.now()))
     : rawSlug.slice(0, 180);
 
-  // 2. Ideal 145-160 char meta description / excerpt
+  // 2. Ideal 140-160 char meta description / excerpt
   const rawExcerpt = (input.excerpt || '').replace(/\s+/g, ' ').trim();
   const baseSummary = rawExcerpt.length >= 40 ? rawExcerpt : cleanContent;
   const excerpt =
     baseSummary.length > 210
       ? `${baseSummary.slice(0, 207).trim()}...`
-      : baseSummary || `${title} — ${categoryName} সংক্রান্ত সর্বশেষ প্রতিবেদন।`;
+      : baseSummary || `${title} — ${categoryName} বিভাগের সর্বশেষ যাচাইকৃত সংবাদ ও বিশ্লেষণ পড়ুন সংবাদী-তে।`;
 
   const seoDescription =
     excerpt.length > 160 ? `${excerpt.slice(0, 157).trim()}...` : excerpt;
 
-  // 3. SEO Title (30-65 chars)
+  // 3. SEO Title (50-65 chars optimal)
   const seoTitle =
-    title.length <= 52 ? `${title} | সংবাদী` : title.slice(0, 70);
+    title.length <= 52 ? `${title} | সংবাদী` : title.slice(0, 68);
 
   // 4. Auto keyword tags (preserve existing + extract top topic keywords)
   const existingTags = Array.isArray(input.tags)
@@ -109,7 +91,10 @@ export function autoEnrichArticleSeo(input: {
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .split(/\s+/)
     .map((w) => w.trim())
-    .filter((w) => w.length >= 3 && !BN_STOPWORDS.has(w.toLowerCase()));
+    .filter((w) => {
+      const lower = w.toLowerCase();
+      return w.length >= 3 && !EN_STOPWORDS.has(lower) && !BN_STOPWORDS.has(lower);
+    });
 
   const tagSet = new Set<string>(existingTags);
   if (categoryName) tagSet.add(categoryName);
@@ -125,10 +110,11 @@ export function autoEnrichArticleSeo(input: {
   const rawCaption = (input.imageCaption || '').trim();
   const imageCaption = rawCaption
     ? rawCaption.slice(0, 380)
-    : `${title} — ${categoryName} | সংবাদী সংবাদচিত্র`.slice(0, 380);
-  const imageAlt = rawCaption && rawCaption !== title
-    ? `${rawCaption} | ${title}`.slice(0, 220)
-    : `${title} (${categoryName}) — সংবাদী`.slice(0, 220);
+    : `${title} — ${categoryName} | ছবি: সংবাদী`.slice(0, 380);
+  const imageAlt =
+    rawCaption && rawCaption !== title
+      ? `${rawCaption} | ${title}`.slice(0, 220)
+      : `${title} (${categoryName}) — সংবাদী`.slice(0, 220);
 
   return {
     slug,
@@ -161,6 +147,23 @@ function upsertCanonical(href: string) {
     document.head.appendChild(link);
   }
   link.setAttribute('href', href);
+}
+
+function upsertHreflangLinks(href: string) {
+  if (typeof document === 'undefined') return;
+  const langs = ['bn-BD', 'bn', 'x-default'];
+  langs.forEach((hl) => {
+    let link = document.head.querySelector<HTMLLinkElement>(
+      `link[rel="alternate"][hreflang="${hl}"]`
+    );
+    if (!link) {
+      link = document.createElement('link');
+      link.setAttribute('rel', 'alternate');
+      link.setAttribute('hreflang', hl);
+      document.head.appendChild(link);
+    }
+    link.setAttribute('href', href);
+  });
 }
 
 const DEFAULT_FAVICON_URL =
@@ -380,6 +383,14 @@ const ROUTE_SEO_COPY: Partial<
     bnKeywords: ['বিজ্ঞাপন নীতিমালা', 'স্পন্সরশিপ'],
     enKeywords: ['Advertising Policy', 'Sponsored Content'],
   },
+  author: {
+    bnTitle: 'লেখক ও প্রতিবেদক',
+    enTitle: 'Author & Journalist Profile',
+    bnDesc: 'সংবাদী নিউজরুমের সাংবাদিক ও সম্পাদকের বিস্তারিত প্রোফাইল ও প্রকাশিত প্রতিবেদন।',
+    enDesc: 'Meet Sangbadi journalists, editorial credentials, beat coverage, and published investigative reporting.',
+    bnKeywords: ['সংবাদী প্রতিবেদক', 'লেখক পরিচিতি'],
+    enKeywords: ['Sangbadi Author', 'Journalist Profile', 'Editorial Staff'],
+  },
   admin: {
     bnTitle: 'অ্যাডমিন প্যানেল',
     enTitle: 'Admin Console',
@@ -403,8 +414,9 @@ export function applyPageSeoMeta(params: {
   const isEn = lang !== 'bn';
   const origin = window.location.origin;
   const canonicalUrl = `${origin}${window.location.pathname}`;
-  document.documentElement.lang = lang === 'bn' ? 'bn' : lang;
+  document.documentElement.lang = lang === 'bn' ? 'bn' : 'en';
   upsertFavicon(settings.faviconUrl);
+  upsertHreflangLinks(canonicalUrl);
 
   const rawSiteName = isEn
     ? settings.siteNameEn || 'Sangbadi'
@@ -413,19 +425,19 @@ export function applyPageSeoMeta(params: {
 
   const defaultTagline =
     sanitizeBrandForSeo(
-      settings.tagline ||
-        (isEn ? 'Truth with the People, Voice of the Nation' : 'সত্যের সাথে মানুষের কথা দেশের কথা'),
       isEn
-    ) || (isEn ? 'Truth with the People, Voice of the Nation' : 'সত্যের সাথে মানুষের কথা দেশের কথা');
+        ? 'Truth, People, and Global Independent Journalism'
+        : settings.tagline || 'সত্যের সাথে মানুষের কথা দেশের কথা',
+      isEn
+    ) || (isEn ? 'Truth, People, and Global Independent Journalism' : 'সত্যের সাথে মানুষের কথা দেশের কথা');
 
-  const defaultDesc =
-    sanitizeBrandForSeo(
-      settings.siteDescription ||
-        (isEn
-          ? "Sangbadi - Bangladesh's leading modern and objective digital news portal. Latest national, international, politics, business & sports news."
-          : 'সংবাদী - বাংলাদেশের শীর্ষস্থানীয় আধুনিক ও বস্তুনিষ্ঠ বাংলা সংবাদ পোর্টাল। সর্বশেষ জাতীয়, আন্তর্জাতিক, রাজনীতি, অর্থনীতি ও খেলাধুলার খবর।'),
-      isEn
-    );
+  const defaultDesc = sanitizeBrandForSeo(
+    isEn
+      ? 'Sangbadi - Leading Bangladeshi digital news portal delivering breaking Bangladesh news, national affairs, politics, economy, sports, and analysis.'
+      : settings.siteDescription ||
+          'সংবাদী - বাংলাদেশের শীর্ষস্থানীয় আধুনিক ও বস্তুনিষ্ঠ বাংলা সংবাদ পোর্টাল। সর্বশেষ জাতীয়, আন্তর্জাতিক, রাজনীতি, অর্থনীতি ও খেলাধুলার খবর।',
+    isEn
+  );
 
   const ogLogoUrl = toAbsoluteUrl(
     settings.logoUrl || '/assets/aistudio/_______News_Logo_with_Globe_and_Pen_799b5d6c.png',
@@ -434,8 +446,9 @@ export function applyPageSeoMeta(params: {
 
   upsertMetaTag('name', 'application-name', siteName);
   upsertMetaTag('name', 'apple-mobile-web-app-title', siteName);
-  upsertMetaTag('name', 'author', `${siteName} (${isEn ? 'সংবাদী' : 'Sangbadi'})`);
+  upsertMetaTag('name', 'author', isEn ? 'Sangbadi Editorial Desk' : 'সংবাদী সম্পাদকীয় ডেস্ক');
   upsertMetaTag('name', 'twitter:site', '@sangbadi');
+  upsertMetaTag('property', 'og:locale', isEn ? 'en_US' : 'bn_BD');
   upsertMetaTag(
     'name',
     'robots',
@@ -462,13 +475,20 @@ export function applyPageSeoMeta(params: {
       article.imageAlt || article.imageCaption || `${cleanTitle} — ${article.categoryName} | ${siteName}`,
       isEn
     );
+    const authorProfile = resolveAuthorProfile(
+      article.authorId,
+      sanitizeBrandForSeo(article.authorName, isEn),
+      article.authorDesignation,
+      article.authorBio
+    );
+    const authorUrl = `${origin}/author/${encodeURIComponent(authorProfile.slug)}`;
     const keywords = Array.from(
       new Set(
         [
           article.categoryName,
           ...(Array.isArray(article.tags) ? article.tags.map((t) => sanitizeBrandForSeo(t, isEn)) : []),
           siteName,
-          isEn ? 'সংবাদী' : 'Sangbadi',
+          isEn ? 'Breaking News' : 'বাংলাদেশের খবর',
         ].filter(Boolean)
       )
     ).join(', ');
@@ -501,6 +521,7 @@ export function applyPageSeoMeta(params: {
         alternativeHeadline: article.subTitle || undefined,
         description: pageDesc,
         url: canonicalUrl,
+        isAccessibleForFree: true,
         mainEntityOfPage: {
           '@type': 'WebPage',
           '@id': canonicalUrl,
@@ -509,16 +530,24 @@ export function applyPageSeoMeta(params: {
         dateModified: article.updatedAt || article.publishedAt,
         articleSection: article.categoryName,
         keywords,
-        inLanguage: lang === 'bn' ? 'bn-BD' : lang,
+        inLanguage: lang === 'bn' ? 'bn-BD' : 'en-US',
+        speakable: {
+          '@type': 'SpeakableSpecification',
+          cssSelector: ['article h1', 'article header p', '.article-key-takeaways'],
+        },
         author: {
           '@type': 'Person',
-          name: sanitizeBrandForSeo(article.authorName || `${siteName} ডেস্ক`, isEn),
+          name: authorProfile.name,
+          jobTitle: authorProfile.designation,
+          url: authorUrl,
         },
         publisher: {
           '@type': 'NewsMediaOrganization',
           name: siteName,
           alternateName: isEn ? 'সংবাদী' : 'Sangbadi',
           url: origin,
+          publishingPrinciples: `${origin}/editorial-policy`,
+          correctionsPolicy: `${origin}/corrections-policy`,
           logo: {
             '@type': 'ImageObject',
             url: ogLogoUrl,
@@ -579,12 +608,12 @@ export function applyPageSeoMeta(params: {
   const pageKeywords = Array.from(
     new Set([
       siteName,
-      isEn ? 'সংবাদী' : 'Sangbadi',
+      isEn ? 'Sangbadi News' : 'সংবাদী',
       ...(category?.name ? [category.name] : []),
       ...(routeMeta ? (isEn ? routeMeta.enKeywords : routeMeta.bnKeywords) : []),
       isEn
-        ? 'Bangladesh News, Bengali News Portal, Breaking News, E-Paper'
-        : 'বাংলা সংবাদ, বাংলাদেশের খবর, সর্বশেষ সংবাদ, ব্রেকিং নিউজ, ই-পেপার',
+        ? 'Bangladesh News, Bangla News, Dhaka News, Breaking News, National, Politics, Economy, Sports, Sangbadi'
+        : 'বাংলা সংবাদ, বাংলাদেশের খবর, সর্বশেষ সংবাদ, ব্রেকিং নিউজ, আজকের খবর, জাতীয়, রাজনীতি, অর্থনীতি, খেলাধুলা, চাকরি, ই-পেপার',
     ])
   ).join(', ');
 
@@ -616,6 +645,8 @@ export function applyPageSeoMeta(params: {
       name: siteName,
       alternateName: isEn ? 'সংবাদী' : settings.siteNameEn || 'Sangbadi',
       url: origin,
+      publishingPrinciples: `${origin}/editorial-policy`,
+      correctionsPolicy: `${origin}/corrections-policy`,
       logo: {
         '@type': 'ImageObject',
         url: ogLogoUrl,
@@ -635,7 +666,7 @@ export function applyPageSeoMeta(params: {
       name: siteName,
       alternateName: isEn ? 'সংবাদী' : 'Sangbadi',
       url: origin,
-      inLanguage: lang === 'bn' ? 'bn-BD' : lang,
+      inLanguage: lang === 'bn' ? 'bn-BD' : 'en-US',
       potentialAction: {
         '@type': 'SearchAction',
         target: `${origin}/search?q={search_term_string}`,

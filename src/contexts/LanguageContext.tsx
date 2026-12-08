@@ -573,6 +573,18 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
           ? fieldLookup(article.imagePhotographer)
           : article.imagePhotographer,
         tags: Array.isArray(article.tags) ? article.tags.map((tag) => fieldLookup(tag)) : [],
+        keyTakeaways: Array.isArray(article.keyTakeaways)
+          ? article.keyTakeaways.map((item) => fieldLookup(item))
+          : article.keyTakeaways,
+        originalAnalysis: article.originalAnalysis
+          ? fieldLookup(article.originalAnalysis)
+          : article.originalAnalysis,
+        factCheckedBy: article.factCheckedBy
+          ? lookupPassive(article.factCheckedBy)
+          : article.factCheckedBy,
+        correctionNote: article.correctionNote
+          ? fieldLookup(article.correctionNote)
+          : article.correctionNote,
         seoTitle: article.seoTitle ? lookupPassive(article.seoTitle) : article.seoTitle,
         seoDescription: article.seoDescription
           ? lookupPassive(article.seoDescription)

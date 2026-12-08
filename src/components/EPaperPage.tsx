@@ -519,7 +519,7 @@ export function EPaperPage({ articles, settings, onNavigate }: EPaperPageProps) 
                     <div className="h-1 bg-stone-900 w-full" />
                     <div className="h-7 bg-stone-200 w-full" />
                     <div className="text-[8px] font-mono text-stone-500 text-center">
-                      P.{p.pageNumber}
+                      {ui('পৃ.', 'P.')}{toBn(p.pageNumber)}
                     </div>
                   </div>
                   <span className="text-[11px] font-serif font-bold mt-1 text-stone-800">
@@ -554,7 +554,7 @@ export function EPaperPage({ articles, settings, onNavigate }: EPaperPageProps) 
             <div className="bg-white px-5 py-3 flex items-center justify-between border-b border-stone-200 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-7 h-7 bg-rose-700 text-white flex items-center justify-center rounded font-serif font-black text-sm">
-                  {ui('দে', 'D')}
+                  {ui('সং', 'S')}
                 </div>
                 <div>
                   <h3 className="font-serif font-bold text-sm text-stone-900">

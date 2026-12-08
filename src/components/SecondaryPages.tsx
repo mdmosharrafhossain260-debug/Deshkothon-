@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  Award,
   Camera,
   CheckCircle2,
   Clock,
@@ -10,9 +11,11 @@ import {
   Phone,
   Play,
   Search,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
+import { AUTHORS_DIRECTORY, resolveAuthorProfile, slugifyAuthorName } from '../data/authors';
 import type { AdSlot, Article, BreakingNewsItem, Category, PageRoute } from '../types/news';
 import { formatRelativeBnTime, toBn } from '../utils/bengali';
 import { AdBanner } from './AdBanner';
@@ -696,7 +699,7 @@ export function BreakingPage({
   adSlots?: AdSlot[];
   onNavigate: (route: PageRoute, param?: string) => void;
 }) {
-  const { ui } = useLanguage();
+  const { lang, ui } = useLanguage();
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-2 pb-8 space-y-6">
       <AdBanner slotId="AD-02" adSlots={adSlots} />
@@ -729,7 +732,7 @@ export function BreakingPage({
                 </span>
                 {item.startTime && (
                   <span className="text-[11px] text-stone-500 font-mono">
-                    {new Date(item.startTime).toLocaleTimeString('bn-BD', {
+                    {new Date(item.startTime).toLocaleTimeString(lang === 'bn' ? 'bn-BD' : 'en-US', {
                       hour: '2-digit',
                       minute: '2-digit',
                     })}
@@ -861,87 +864,112 @@ export function StaticPage({
     lang !== 'bn'
       ? {
           about: {
-            title: 'About Us',
+            title: 'About Sangbadi — Leading Digital Newsroom of Bangladesh',
             paragraphs: [
-              '"Sangbadi" is a progressive, independent, and modern national digital news portal of Bangladesh. Committed to accurate reporting, investigative journalism, and serving the public interest, Sangbadi strives every day to remain the Voice of the People with Truth.',
-              'We believe free and responsible journalism is the cornerstone of a democratic society. Without blind allegiance to any group, party, or vested interest, our mission is to empower citizens with objective, verified news.',
+              'Sangbadi is an independent digital news publication based in Dhaka, Bangladesh, committed to verified journalism, public-interest reporting, and accurate coverage across Bangladesh and South Asia.',
+              'Our newsroom combines primary wire corroboration with original analytical context—covering national affairs, Bangladesh politics, economy, Dhaka markets, technology, sports, and global developments affecting Bangladeshi readers.',
+              'Ownership & Editorial Independence: Sangbadi is published by Sangbadi Media Publications. Editorial decisions are made strictly by journalists and desk editors without influence from advertisers, corporate sponsors, or political organizations.',
+              'Leadership & Editorial Contact: General Newsroom Inquiries: editorial@sangbadi.com · Corrections Desk: corrections@sangbadi.com · Reader Support & Advertising: contact@sangbadi.com.',
             ],
           },
           editorial: {
-            title: 'Editorial Policy',
+            title: 'Editorial & Fact-Checking Policy',
             paragraphs: [
-              '1. Accuracy & Objectivity: Sangbadi publishes news only after verifying facts. Rumors or unverified claims are never promoted.',
-              '2. Impartiality & Balance: On controversial issues, statements from all relevant parties are presented fairly and neutrally.',
-              '3. Anti-Defamation & Privacy: Unjustifiably harming an individual reputation or violating personal privacy goes strictly against our policy.',
-              '4. Source Protection: Protecting the confidentiality and safety of investigative journalism sources is a sacred responsibility of Sangbadi.',
+              '1. Verification Before Publication: Every report published on Sangbadi undergoes multi-source verification. Wire reports, official filings, institutional data, and credible international outlets are cross-checked before publication.',
+              '2. Separation of News, Analysis & Opinion: Factual news reports clearly distinguish verified facts from Sangbadi Newsroom Analysis sections and opinion commentary.',
+              '3. Named Bylines & Accountability: Articles carry full author attribution, beat credentials, publication timestamps, and last-modified timestamps for complete editorial transparency.',
+              '4. Primary Source Attribution: Whenever Sangbadi cites external reporting, regulatory documents, or court filings, the original source website and attribution details are prominently cited alongside the story.',
+              '5. Independence & Conflict of Interest: Journalists must disclose any financial, personal, or organizational conflicts of interest and recuse themselves from affected coverage.',
             ],
           },
           corrections: {
             title: 'Corrections & Retraction Policy',
             paragraphs: [
-              'Sangbadi is committed to accurate journalism. However, if any unintentional factual error occurs, it is corrected promptly with utmost sincerity.',
-              'Whenever an article is corrected, a clear Correction Note is appended below the report to inform readers transparently. You may send correction requests directly to our newsroom at corrections@sangbadi.com.',
+              'Sangbadi is dedicated to strict factual accuracy. Whenever an error of fact, misattribution, or broken citation is identified—either internally or by readers—we investigate promptly and update the report with full transparency.',
+              '1. Correction Notices: Any substantive factual change is accompanied by an explicit timestamped Correction Note displayed directly inside the article.',
+              '2. Clarifications: When wording is ambiguous without altering core facts, editors issue a clarification note explaining the update.',
+              '3. Submit a Correction: Readers may report potential errors 24/7 by emailing corrections@sangbadi.com with the article headline, URL, and supporting documentation. Requests are reviewed within 24 hours.',
             ],
           },
           'ad-policy': {
-            title: 'Advertising Policy',
+            title: 'Advertising & Sponsored Content Policy',
             paragraphs: [
-              'All advertisements on Sangbadi are clearly labeled as "Advertisement" or "Sponsored Content". A strict boundary is maintained between editorial news and commercial messaging. Harmful, misleading, or fraudulent advertisements have no place on Sangbadi.',
+              '1. Clear Labeling Mandate: All paid placements, display banners, affiliate product modules, and partner articles on Sangbadi are explicitly labeled as "Advertisement" or "Sponsored Content".',
+              '2. Editorial Firewall: Commercial sponsors and ad networks never influence editorial headlines, story selection, fact-checking outcomes, or newsroom analysis.',
+              '3. Prohibited Content: Sangbadi strictly prohibits deceptive financial claims, counterfeit goods, malware, unverified medical cures, and misleading clickbait promotions.',
             ],
           },
           privacy: {
             title: 'Privacy Policy',
             paragraphs: [
-              "Protecting reader privacy is one of Sangbadi's core commitments. Automatically stored cookies or browsing data collected during visits are used solely to improve user experience. Reader personal data is never sold or transferred to third parties.",
+              'Sangbadi respects reader privacy and handles data transparently in accordance with applicable data-protection principles (including GDPR and CCPA standards for our U.S., UK, and Canadian readers).',
+              '1. Information Collected: Essential session preferences (such as dark mode and language choice), newsletter email addresses provided voluntarily, and aggregated analytics metrics (page views, referral sources, device categories).',
+              '2. Cookies & Analytics: Strictly necessary storage and first-party analytics are used to measure readership performance and maintain site security. We never sell personal reader data to third-party brokers.',
+              '3. Data Rights: Subscribers and registered users may request export or deletion of their newsletter or account data at any time by contacting privacy@sangbadi.com.',
             ],
           },
           terms: {
-            title: 'Terms & Conditions',
+            title: 'Terms & Conditions of Use',
             paragraphs: [
-              'All news reports, features, photographs, audio, and video content published on Sangbadi are protected under the copyright of Sangbadi Media Publications Ltd. Copying, printing, or commercial reproduction of any content without written authorization is strictly prohibited by law.',
+              'By accessing and reading Sangbadi, you agree to comply with these Terms and Conditions and all applicable copyright and intellectual property laws.',
+              '1. Intellectual Property: All original reporting, newsroom analysis, curated photography, graphics, and branding on Sangbadi are protected copyright property of Sangbadi Media Publications. Excerpts may be quoted with clear attribution and a canonical link back to Sangbadi.',
+              '2. User Comments & Conduct: Readers participating in comments must refrain from hate speech, defamation, spam, or unlawful content. Editors reserve the right to moderate or remove violating submissions.',
+              '3. Disclaimer: Financial, market, and policy reporting is provided strictly for informational and journalistic purposes and does not constitute personalized legal, medical, or investment advice.',
             ],
           },
         }
       : {
           about: {
-            title: 'আমাদের সম্পর্কে',
+            title: 'আমাদের সম্পর্কে — সংবাদী স্বাধীন জাতীয় ডিজিটাল নিউজ পোর্টাল',
             paragraphs: [
-              '“সংবাদী” বাংলাদেশের একটি প্রগতিশীল, স্বাধীন ও সর্বাধুনিক জাতীয় বাংলা ডিজিটাল নিউজ পোর্টাল। নির্ভুল তথ্য পরিবেশন, সত্যানুসন্ধান এবং জনস্বার্থকে সর্বোচ্চ অগ্রাধিকার দিয়ে সংবাদী প্রতিনিয়ত কাজ করে চলেছে। সত্যের সাথে মানুষের কথা দেশের কথা।',
-              'আমরা বিশ্বাস করি মুক্ত ও দায়িত্বশীল সাংবাদিকতা একটি গণতান্ত্রিক সমাজের ভিত্তিপ্রস্তর। কোনো বিশেষ গোষ্ঠী, দল বা স্বার্থের প্রতি অন্ধ আনুগত্য না রেখে বস্তুনিষ্ঠ সংবাদের মাধ্যমে জনগণকে সচেতন করা আমাদের প্রধান লক্ষ্য।',
+              '“সংবাদী” বাংলাদেশের একটি স্বাধীন, নিরপেক্ষ ও আধুনিক জাতীয় বাংলা ডিজিটাল নিউজ পোর্টাল। নির্ভুল তথ্য পরিবেশন, গভীর অনুসন্ধান এবং জনস্বার্থকে সর্বোচ্চ অগ্রাধিকার দিয়ে সংবাদী প্রতিনিয়ত কাজ করে চলেছে। আমাদের মূলমন্ত্র— “সত্যের সাথে মানুষের কথা দেশের কথা”।',
+              '১. মালিকানা ও সম্পাদকীয় স্বাধীনতা: সংবাদী পরিচালিত হয় “সংবাদী মিডিয়া পাবলিকেশন্স লিমিটেড”-এর অধীনে। বিজ্ঞাপনদাতা, বাণিজ্যিক প্রতিষ্ঠান কিংবা কোনো রাজনৈতিক দলের প্রভাব ছাড়াই কেবল পেশাদার সাংবাদিক ও বার্তা সম্পাদকদের স্বাধীন সিদ্ধান্তে সকল সংবাদ প্রকাশিত হয়।',
+              '২. ঢাকাকেন্দ্রিক ও দেশব্যাপী ব্যুরো নেটওয়ার্ক: কারওয়ান বাজার প্রধান কার্যালয় ছাড়াও চট্টগ্রাম, সিলেট, রাজশাহী, খুলনা, বরিশাল, রংপুর ও ময়মনসিংহসহ বাংলাদেশের ৬৪টি জেলায় সংবাদীর নিজস্ব প্রতিনিধি ও সংবাদদাতা কাজ করছেন।',
+              '৩. স্বচ্ছতা ও জবাবদিহিতা: প্রতিটি প্রতিবেদনে প্রকৃত প্রতিবেদকের নাম, বিস্তারিত প্রোফাইল, প্রকাশ ও হালনাগাদের সময়, মূল নির্ভরযোগ্য সূত্র এবং সংবাদী বার্তাকক্ষের নিজস্ব বিশ্লেষণ স্পষ্টভাবে উল্লেখ করা হয়।',
             ],
           },
           editorial: {
-            title: 'সম্পাদকীয় নীতিমালা (Editorial Policy)',
+            title: 'সম্পাদকীয় নীতিমালা',
             paragraphs: [
-              '১. সত্যনিষ্ঠতা ও বস্তুনিষ্ঠতা: সংবাদী সর্বদা তথ্যের সত্যতা নিশ্চিত করে সংবাদ প্রকাশ করে। কোনো গুজব বা ভিত্তিহীন দাবি প্রচার করা হয় না।',
-              '২. পক্ষপাতহীনতা ও ভারসাম্য: যেকোনো বিতর্কিত ঘটনায় সংশ্লিষ্ট সকল পক্ষের বক্তব্য নিরপেক্ষভাবে তুলে ধরা হয়।',
-              '৩. মানহানি ও ব্যক্তিগত গোপনীয়তা: কারও ব্যক্তিগত সুনাম অযাচিতভাবে ক্ষুণ্ণ করা কিংবা গোপনীয়তা লঙ্ঘন করা আমাদের নীতিবিরুদ্ধ।',
-              '৪. উৎস সুরক্ষা: অনুসন্ধানী সাংবাদিকতায় সংবাদের উৎসের গোপনীয়তা ও নিরাপত্তা নিশ্চিত করা সংবাদী-র পবিত্র দায়িত্ব।',
+              'গুগল নিউজ ও আন্তর্জাতিক মানদণ্ড অনুসরণ করে সংবাদীর সকল প্রতিবেদন, বিশ্লেষণ ও ফিচার প্রকাশিত হয়।',
+              '১. সত্যনিষ্ঠতা ও দ্বিস্তর যাচাই: প্রতিটি সংবাদ প্রকাশের পূর্বে কমপক্ষে দুটি নির্ভরযোগ্য ও প্রাথমিক সূত্র (সরকারি প্রজ্ঞাপন, দাপ্তরিক নথি, প্রত্যক্ষদর্শী অথবা সংশ্লিষ্ট কর্তৃপক্ষের বক্তব্য) থেকে তথ্য যাচাই করা বাধ্যতামূলক।',
+              '২. ভারসাম্য ও নিরপেক্ষতা: যেকোনো নীতিগত, রাজনৈতিক বা জনগুরুত্বপূর্ণ বিষয়ে সংশ্লিষ্ট সকল পক্ষের বক্তব্য সমান গুরুত্বের সাথে তুলে ধরা হয় এবং তথ্য ও মতামতের মধ্যে স্পষ্ট সীমারেখা রাখা হয়।',
+              '৩. নিজস্ব অনুসন্ধান ও বিশ্লেষণ: অন্য সংবাদমাধ্যম বা সূত্র থেকে প্রাপ্ত তথ্যের পাশাপাশি সংবাদী বার্তাকক্ষের নিজস্ব পটভূমি, অর্থনৈতিক বা সামাজিক প্রভাব ও জনস্বার্থ বিশ্লেষণ যুক্ত করা হয়।',
+              '৪. শিরোনামের স্বচ্ছতা ও সূত্র সুরক্ষা: বিভ্রান্তিকর বা ক্লিকবেইট শিরোনাম পরিহার করা হয় এবং অনুসন্ধানী সাংবাদিকতায় সংবাদের উৎসের গোপনীয়তা ও নিরাপত্তা রক্ষা করা সংবাদী-র পবিত্র দায়িত্ব।',
             ],
           },
           corrections: {
-            title: 'ভুল সংশোধন ও প্রত্যাহার নীতি (Corrections Policy)',
+            title: 'ভুল সংশোধন ও প্রত্যাহার নীতি',
             paragraphs: [
-              'সংবাদী নির্ভুল সাংবাদিকতার প্রতি প্রতিশ্রুতিবদ্ধ। তবে অনিচ্ছাকৃত কোনো তথ্যগত ত্রুটি পরিলক্ষিত হলে তা সর্বোচ্চ আন্তরিকতার সাথে দ্রুততম সময়ে সংশোধন করা হয়।',
-              'কোনো সংবাদে সংশোধন আনা হলে তা সংশ্লিষ্ট সংবাদের নিচে স্পষ্ট ‘সংশোধনী নোট’ দিয়ে পাঠকদের অবহিত করা হয়। ভুল সংক্রান্ত অভিযোগ সরাসরি আমাদের বার্তা বিভাগে পাঠাতে পারেন: corrections@sangbadi.com',
+              'সংবাদী সর্বোচ্চ নির্ভুল সাংবাদিকতার প্রতি প্রতিশ্রুতিবদ্ধ। তবে কোনো প্রতিবেদনে অনিচ্ছাকৃত তথ্যগত, পরিসংখ্যানগত বা বানানজনিত ত্রুটি ধরা পড়লে তা সর্বোচ্চ আন্তরিকতার সাথে দ্রুততম সময়ে সংশোধন করা হয়।',
+              '১. স্বচ্ছ সংশোধনী নোট: কোনো সংবাদে গুরুত্বপূর্ণ সংশোধন আনা হলে প্রতিবেদনটির ভেতরে স্পষ্ট “সংশোধনী নোট” এবং হালনাগাদের তারিখ ও সময় যুক্ত করে পাঠকদের অবহিত করা হয়।',
+              '২. অভিযোগ ও সংশোধন আবেদন: কোনো পাঠক বা সংশ্লিষ্ট ব্যক্তি তথ্যগত ভুল দেখতে পেলে corrections@sangbadi.com ঠিকানায় সংবাদের লিংক ও প্রমাণাদিসহ ইমেইল করতে পারেন। আমাদের ফ্যাক্ট-চেক ও মাননিয়ন্ত্রণ ডেস্ক ২৪ ঘণ্টার মধ্যে বিষয়টি যাচাই করে ব্যবস্থা গ্রহণ করে।',
             ],
           },
           'ad-policy': {
-            title: 'বিজ্ঞাপন নীতিমালা (Advertisement Policy)',
+            title: 'বিজ্ঞাপন ও স্পনসরড কনটেন্ট নীতিমালা',
             paragraphs: [
-              'সংবাদী-র সকল বিজ্ঞাপন সুস্পষ্টভাবে ‘বিজ্ঞাপন’ বা ‘স্পন্সরড কনটেন্ট’ হিসেবে চিহ্নিত থাকে। সম্পাদকীয় সংবাদ ও বিজ্ঞাপন সামগ্রীর মধ্যে স্পষ্ট সীমারেখা বজায় রাখা হয়। ক্ষতিকর, মিথ্যা বা প্রতারণামূলক বিজ্ঞাপনের কোনো স্থান সংবাদী-তে নেই।',
+              'সংবাদী-র সম্পাদকীয় সিদ্ধান্ত সম্পূর্ণভাবে বাণিজ্যিক ও বিজ্ঞাপন বিভাগ থেকে পৃথক ও স্বাধীন।',
+              '১. স্পষ্ট লেবেলিং: ওয়েবসাইটে প্রদর্শিত প্রতিটি বাণিজ্যিক ব্যানার ও প্রচারণামূলক লেখা সুস্পষ্টভাবে “বিজ্ঞাপন” বা “স্পনসরড কনটেন্ট” হিসেবে চিহ্নিত থাকে যাতে পাঠকেরা সম্পাদকীয় সংবাদ ও বাণিজ্যিক প্রচারণার পার্থক্য সহজেই বুঝতে পারেন।',
+              '২. অ্যাফিলিয়েট ও নিষিদ্ধ বিজ্ঞাপন নীতি: দারাজ, রকমারি বা অনুমোদিত অংশীদার পণ্যের তথ্য থাকলে তা স্পষ্টভাবে উল্লেখ করা হয়। জুয়া, প্রতারণামূলক স্কিম, ভুয়া ওষুধ, ঘৃণাত্মক বা বিভ্রান্তিকর কোনো বিজ্ঞাপন সংবাদী-তে গ্রহণ করা হয় না।',
             ],
           },
           privacy: {
-            title: 'গোপনীয়তা নীতি (Privacy Policy)',
+            title: 'গোপনীয়তা নীতি',
             paragraphs: [
-              'পাঠকদের ব্যক্তিগত তথ্যের সুরক্ষা সংবাদী-র অন্যতম প্রধান অঙ্গীকার। ওয়েবসাইটে ভিজিটের সময় স্বয়ংক্রিয়ভাবে সংরক্ষিত কুকিজ বা ব্রাউজিং ডেটা কেবল ব্যবহারকারীর অভিজ্ঞতা উন্নয়নের কাজেই ব্যবহৃত হয়। কোনো তৃতীয় পক্ষের নিকট পাঠকদের ব্যক্তিগত তথ্য বিক্রয় বা হস্তান্তর করা হয় না।',
+              'পাঠকদের ব্যক্তিগত তথ্যের সুরক্ষা ও গোপনীয়তা রক্ষা করা সংবাদী-র অন্যতম প্রধান অঙ্গীকার।',
+              '১. সংগৃহীত তথ্য: কেবল ব্যবহারকারীর পছন্দসমূহ (যেমন ডার্ক মোড ও বুকমার্ক), স্বেচ্ছায় প্রদত্ত নিউজলেটার ইমেইল এবং সামগ্রিক পাঠক পরিসংখ্যান (পেজ ভিউ, রেফারাল মাধ্যম ও ডিভাইসের ধরন) বিশ্লেষণের জন্য প্রয়োজনীয় প্রথম-পক্ষের তথ্য সংরক্ষিত হয়।',
+              '২. তথ্যের নিরাপত্তা ও ব্যবহার: কুকিজ ও অ্যানালিটিক্স ডেটা কেবল ওয়েবসাইটের মান উন্নয়ন ও নিরাপত্তা নিশ্চিত করতে ব্যবহৃত হয়। কোনো তৃতীয় পক্ষের ব্রোকারের কাছে পাঠকের ব্যক্তিগত তথ্য কখনোই বিক্রয় বা হস্তান্তর করা হয় না।',
+              '৩. তথ্য মুছে ফেলার অধিকার: যেকোনো নিবন্ধিত পাঠক বা সাবস্ক্রাইবার চাইলে privacy@sangbadi.com ঠিকানায় ইমেইল করে নিজের অ্যাকাউন্ট বা নিউজলেটারের তথ্য অপসারণের অনুরোধ করতে পারেন।',
             ],
           },
           terms: {
-            title: 'ব্যবহারের শর্তাবলী (Terms & Conditions)',
+            title: 'ব্যবহারের শর্তাবলী',
             paragraphs: [
-              'সংবাদী-র ওয়েবসাইটে প্রকাশিত সংবাদ, ফিচার, ছবি, অডিও ও ভিডিও কনটেন্ট ‘সংবাদী মিডিয়া পাবলিকেশন্স লিমিটেড’-এর কপিরাইট আইনের আওতাভুক্ত। যথাযথ লিখিত অনুমতি ব্যতিরেকে কোনো কনটেন্ট হুবহু কপি, মুদ্রণ বা বাণিজ্যিক ব্যবহার আইনত দণ্ডনীয়।',
+              'সংবাদী ওয়েবসাইট ও ডিজিটাল সেবা ব্যবহারের মাধ্যমে আপনি নিচের শর্তাবলী ও বাংলাদেশের প্রচলিত কপিরাইট আইন মেনে চলতে সম্মত হচ্ছেন।',
+              '১. মেধাস্বত্ব ও কপিরাইট: সংবাদী-তে প্রকাশিত সকল নিজস্ব প্রতিবেদন, বিশ্লেষণ, আলোকচিত্র, ভিডিও, গ্রাফিক্স এবং লোগো “সংবাদী মিডিয়া পাবলিকেশন্স লিমিটেড”-এর কপিরাইট আইন দ্বারা সংরক্ষিত। লিখিত অনুমতি বা মূল প্রতিবেদনের স্পষ্ট লিংক ও কৃতজ্ঞতা স্বীকার ব্যতিরেকে কোনো কনটেন্ট হুবহু কপি, পুনঃপ্রকাশ বা বাণিজ্যিক ব্যবহার আইনত দণ্ডনীয়।',
+              '২. পাঠকের মন্তব্য ও আচরণবিধি: সংবাদে মন্তব্য করার সময় মানহানিকর, ঘৃণাত্মক, অশ্লীল, সাম্প্রদায়িক বা আইনবিরোধী বক্তব্য প্রদান সম্পূর্ণ নিষিদ্ধ। সম্পাদকমণ্ডলী নীতিমালা লঙ্ঘনকারী যেকোনো মন্তব্য মুছে ফেলার অধিকার সংরক্ষণ করে।',
+              '৩. দায়মুক্তি: অর্থনীতি, শেয়ারবাজার, স্বাস্থ্য বা আইন সংক্রান্ত প্রতিবেদনসমূহ কেবল তথ্য ও জনসচেতনতার উদ্দেশ্যে প্রকাশিত হয়; এগুলো ব্যক্তিগত বিনিয়োগ বা চিকিৎসা পরামর্শ হিসেবে গণ্য হবে না।',
             ],
           },
         };
@@ -953,7 +981,7 @@ export function StaticPage({
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 space-y-6">
       <div className="border-b border-stone-200 dark:border-stone-800 pb-4">
         <span className="text-xs font-bold text-rose-800 dark:text-rose-400 block mb-1">
-          {ui('সংবাদী প্রাতিষ্ঠানিক', 'Sangbadi Corporate')}
+          {ui('সংবাদী প্রাতিষ্ঠানিক', 'Sangbadi Corporate & Standards')}
         </span>
         <h1 className="text-2xl sm:text-3xl font-bold font-serif text-stone-900 dark:text-stone-100">
           {translateDocLine(doc.title)}
@@ -963,6 +991,138 @@ export function StaticPage({
         {doc.paragraphs.map((p, idx) => (
           <p key={idx}>{translateDocLine(p)}</p>
         ))}
+      </div>
+    </div>
+  );
+}
+
+export function AuthorProfilePage({
+  authorParam,
+  articles,
+  adSlots = [],
+  onNavigate,
+}: {
+  authorParam: string;
+  articles: Article[];
+  adSlots?: AdSlot[];
+  onNavigate: (route: PageRoute, param?: string) => void;
+}) {
+  const { ui } = useLanguage();
+  const matchedArticle = articles.find(
+    (a) =>
+      a.authorId === authorParam ||
+      slugifyAuthorName(a.authorName) === authorParam.toLowerCase()
+  );
+  const profile = resolveAuthorProfile(
+    authorParam,
+    matchedArticle?.authorName,
+    matchedArticle?.authorDesignation,
+    matchedArticle?.authorBio
+  );
+
+  const authoredArticles = articles.filter(
+    (a) =>
+      a.authorId === profile.id ||
+      slugifyAuthorName(a.authorName) === profile.slug ||
+      a.authorName.trim().toLowerCase() === profile.name.trim().toLowerCase()
+  );
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-10 space-y-6">
+      <AdBanner slotId="AD-02" adSlots={adSlots} />
+
+      <div className="bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xs p-6 sm:p-8 flex flex-col sm:flex-row gap-6 items-start">
+        <img
+          src={profile.avatar}
+          alt={profile.name}
+          className="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover border-2 border-rose-800/30 shrink-0 bg-stone-100"
+        />
+        <div className="flex-1 space-y-2.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-rose-800 dark:text-rose-400 font-semibold">
+            <ShieldCheck className="w-4 h-4" />
+            <span>{ui('যাচাইকৃত সাংবাদিক প্রোফাইল', 'Verified Journalist Profile')}</span>
+            <span>·</span>
+            <span>{profile.beat}</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold font-serif text-stone-950 dark:text-stone-50">
+            {profile.name}
+          </h1>
+          <p className="text-sm font-semibold text-stone-700 dark:text-stone-300">
+            {profile.designation}
+          </p>
+          <p className="text-sm text-stone-600 dark:text-stone-300 leading-relaxed max-w-3xl">
+            {profile.bio}
+          </p>
+          <div className="pt-2 flex flex-wrap items-center gap-4 text-xs text-stone-500 dark:text-stone-400">
+            <span className="inline-flex items-center gap-1">
+              <Award className="w-3.5 h-3.5 text-rose-800 dark:text-rose-400" />
+              {profile.credentials}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="w-3.5 h-3.5 text-rose-800 dark:text-rose-400" />
+              {profile.location}
+            </span>
+            <a
+              href={`mailto:${profile.email}`}
+              className="inline-flex items-center gap-1 text-rose-800 dark:text-rose-400 hover:underline"
+            >
+              <Mail className="w-3.5 h-3.5" />
+              {profile.email}
+            </a>
+          </div>
+        </div>
+      </div>
+
+      {/* Newsroom Directory Switcher */}
+      <div className="bg-stone-50 dark:bg-stone-900/50 border border-stone-200 dark:border-stone-800 rounded-xs p-4 space-y-2.5">
+        <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500">
+          {ui('সংবাদী নিউজরুম টিম', 'Sangbadi Editorial Directory')}
+        </h2>
+        <div className="flex flex-wrap gap-2">
+          {AUTHORS_DIRECTORY.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => onNavigate('author', a.slug)}
+              className={`px-3 py-1.5 rounded text-xs font-semibold border transition-colors cursor-pointer ${
+                a.slug === profile.slug
+                  ? 'bg-rose-900 text-white border-rose-900'
+                  : 'bg-white dark:bg-stone-800 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700 hover:border-rose-700'
+              }`}
+            >
+              {a.name}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Authored Articles */}
+      <div className="space-y-4">
+        <div className="border-b border-stone-200 dark:border-stone-800 pb-2 flex items-center justify-between">
+          <h2 className="text-xl font-bold font-serif text-stone-900 dark:text-stone-100">
+            {ui('প্রকাশিত প্রতিবেদন', 'Published Reporting')}
+          </h2>
+          <span className="text-xs text-stone-500 tabular-nums">
+            {toBn(authoredArticles.length)} {ui('টি প্রতিবেদন', 'articles')}
+          </span>
+        </div>
+
+        {authoredArticles.length === 0 ? (
+          <p className="text-sm text-stone-500 py-8 text-center bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xs">
+            {ui('এই প্রতিবেদকের কোনো সংবাদ এখনো পাওয়া যায়নি।', 'No articles found for this journalist yet.')}
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {authoredArticles.map((art) => (
+              <GridCard
+                key={art.id}
+                article={art}
+                showExcerpt
+                onClick={() => onNavigate('article', art.slug)}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

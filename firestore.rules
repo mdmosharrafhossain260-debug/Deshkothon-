@@ -88,8 +88,12 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'id', 'title', 'subTitle', 'slug', 'excerpt', 'content',
-          'featuredImage', 'imageCaption', 'imagePhotographer',
-          'categoryId', 'categoryName', 'authorName', 'authorDesignation',
+          'featuredImage', 'imageCaption', 'imageAlt', 'imagePhotographer',
+          'categoryId', 'categoryName', 'authorId', 'authorName', 'authorDesignation',
+          'authorAvatar', 'authorBio', 'sourceName', 'sourceUrl',
+          'keyTakeaways', 'originalAnalysis', 'factCheckedBy', 'correctionNote',
+          'isSponsored', 'isAutoPublished', 'seoTitle', 'seoDescription',
+          'sponsorBrandName', 'sponsorLink',
           'publishedAt', 'status', 'isLead', 'isFeatured', 'isPinned',
           'isBreaking', 'isTrending', 'viewCount', 'readingTimeMinutes',
           'tags', 'createdByUid', 'createdAt', 'updatedAt'
@@ -103,11 +107,27 @@ service cloud.firestore {
         data.content is string && data.content.size() >= 1 && data.content.size() <= 30000 &&
         (!('featuredImage' in data) || (data.featuredImage is string && data.featuredImage.size() <= 500)) &&
         (!('imageCaption' in data) || (data.imageCaption is string && data.imageCaption.size() <= 400)) &&
+        (!('imageAlt' in data) || (data.imageAlt is string && data.imageAlt.size() <= 400)) &&
         (!('imagePhotographer' in data) || (data.imagePhotographer is string && data.imagePhotographer.size() <= 120)) &&
         data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 64 &&
         data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 120 &&
+        (!('authorId' in data) || (data.authorId is string && data.authorId.size() <= 128)) &&
         data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120 &&
         (!('authorDesignation' in data) || (data.authorDesignation is string && data.authorDesignation.size() <= 120)) &&
+        (!('authorAvatar' in data) || (data.authorAvatar is string && data.authorAvatar.size() <= 500)) &&
+        (!('authorBio' in data) || (data.authorBio is string && data.authorBio.size() <= 500)) &&
+        (!('sourceName' in data) || (data.sourceName is string && data.sourceName.size() <= 160)) &&
+        (!('sourceUrl' in data) || (data.sourceUrl is string && data.sourceUrl.size() <= 600)) &&
+        (!('keyTakeaways' in data) || (data.keyTakeaways is list && data.keyTakeaways.size() <= 10 && (data.keyTakeaways.size() == 0 || (data.keyTakeaways[0] is string && data.keyTakeaways[0].size() <= 400)))) &&
+        (!('originalAnalysis' in data) || (data.originalAnalysis is string && data.originalAnalysis.size() <= 4000)) &&
+        (!('factCheckedBy' in data) || (data.factCheckedBy is string && data.factCheckedBy.size() <= 200)) &&
+        (!('correctionNote' in data) || (data.correctionNote is string && data.correctionNote.size() <= 1000)) &&
+        (!('isSponsored' in data) || data.isSponsored is bool) &&
+        (!('isAutoPublished' in data) || data.isAutoPublished is bool) &&
+        (!('seoTitle' in data) || (data.seoTitle is string && data.seoTitle.size() <= 200)) &&
+        (!('seoDescription' in data) || (data.seoDescription is string && data.seoDescription.size() <= 400)) &&
+        (!('sponsorBrandName' in data) || (data.sponsorBrandName is string && data.sponsorBrandName.size() <= 160)) &&
+        (!('sponsorLink' in data) || (data.sponsorLink is string && data.sponsorLink.size() <= 500)) &&
         data.publishedAt is string && data.publishedAt.size() >= 1 && data.publishedAt.size() <= 60 &&
         data.status in ['published', 'draft'] &&
         (!('isLead' in data) || data.isLead is bool) &&
@@ -172,7 +192,9 @@ service cloud.firestore {
           'publisherName', 'contactEmail', 'contactPhone', 'officeAddress',
           'facebookUrl', 'youtubeUrl', 'instagramUrl', 'xUrl',
           'linkedinUrl', 'threadsUrl', 'whatsappChannelUrl', 'telegramUrl',
-          'affiliatesEnabled', 'affiliatesSeeded', 'updatedAt'
+          'affiliatesEnabled', 'affiliatesSeeded',
+          'autoSearchEnabled', 'autoSearchIntervalMinutes', 'indexNowKey',
+          'updatedAt'
         ]) &&
         data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 120 &&
         (!('siteNameEn' in data) || (data.siteNameEn is string && data.siteNameEn.size() <= 120)) &&
@@ -197,6 +219,9 @@ service cloud.firestore {
         (!('telegramUrl' in data) || (data.telegramUrl is string && data.telegramUrl.size() <= 500)) &&
         (!('affiliatesEnabled' in data) || data.affiliatesEnabled is bool) &&
         (!('affiliatesSeeded' in data) || data.affiliatesSeeded is bool) &&
+        (!('autoSearchEnabled' in data) || data.autoSearchEnabled is bool) &&
+        (!('autoSearchIntervalMinutes' in data) || (data.autoSearchIntervalMinutes is number && data.autoSearchIntervalMinutes >= 5 && data.autoSearchIntervalMinutes <= 180)) &&
+        (!('indexNowKey' in data) || (data.indexNowKey is string && data.indexNowKey.size() <= 128)) &&
         data.updatedAt is timestamp;
     }
 

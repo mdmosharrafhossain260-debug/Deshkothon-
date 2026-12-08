@@ -154,6 +154,10 @@
           "minLength": 1,
           "maxLength": 120
         },
+        "authorId": {
+          "type": "string",
+          "maxLength": 128
+        },
         "authorName": {
           "type": "string",
           "minLength": 1,
@@ -162,6 +166,63 @@
         "authorDesignation": {
           "type": "string",
           "maxLength": 120
+        },
+        "authorAvatar": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "authorBio": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "sourceName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "sourceUrl": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "keyTakeaways": {
+          "type": "array"
+        },
+        "originalAnalysis": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "factCheckedBy": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "correctionNote": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "isSponsored": {
+          "type": "boolean"
+        },
+        "isAutoPublished": {
+          "type": "boolean"
+        },
+        "seoTitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "seoDescription": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "imageAlt": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "sponsorBrandName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "sponsorLink": {
+          "type": "string",
+          "maxLength": 500
         },
         "publishedAt": {
           "type": "string",
@@ -445,6 +506,16 @@
         },
         "affiliatesSeeded": {
           "type": "boolean"
+        },
+        "autoSearchEnabled": {
+          "type": "boolean"
+        },
+        "autoSearchIntervalMinutes": {
+          "type": "number"
+        },
+        "indexNowKey": {
+          "type": "string",
+          "maxLength": 128
         },
         "updatedAt": {
           "type": "string",

@@ -202,6 +202,9 @@ export function NotificationAd({
                 </div>
 
                 <p className="flex-1 min-w-0 text-[11px] font-serif font-bold text-stone-900 dark:text-stone-100 leading-tight line-clamp-2">
+                  <span className="text-[9px] uppercase tracking-wider font-sans text-stone-400 mr-1.5">
+                    {ui('বিজ্ঞাপন', 'Ad')} ·
+                  </span>
                   {headline}
                 </p>
 
@@ -431,7 +434,7 @@ export function EntryVideoAd({
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/25 flex flex-col justify-end p-5 sm:p-7">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300 mb-1.5">
                   <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-                  <span>{ui('LIVE VIDEO SPOT · সংবাদী', 'LIVE VIDEO SPOT · Sangbadi')}</span>
+                  <span>{ui('স্পনসরড ভিডিও বিজ্ঞাপন · সংবাদী', 'SPONSORED ADVERTISEMENT · Sangbadi')}</span>
                 </span>
                 <h3 className="text-lg sm:text-2xl font-bold font-serif text-white leading-snug max-w-xl">
                   {title}

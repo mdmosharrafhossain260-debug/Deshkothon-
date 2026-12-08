@@ -18,13 +18,16 @@ import {
 } from './serverNewsletter.ts';
 import {
   buildImageSitemapXml,
+  buildJsonFeedDocument,
   buildRssFeedXml,
   buildSitemapXml,
+  DEFAULT_INDEXNOW_KEY,
   findPublishedArticleForShare,
   getHydratedSeoArticles,
   readGoogleSubmissions,
   resolveAbsoluteRasterShareImageUrl,
   submitArticlesToGoogleServices,
+  submitToIndexNow,
   upsertRecentSeoArticles,
   type SeoArticleInput,
 } from './serverSeo.ts';
@@ -1140,10 +1143,58 @@ export function createServerApp() {
     return res.send(xml);
   });
 
+  app.get(`/${DEFAULT_INDEXNOW_KEY}.txt`, (_req, res) => {
+    res.type('text/plain; charset=utf-8');
+    return res.status(200).send(DEFAULT_INDEXNOW_KEY);
+  });
+
   app.get('/feed.xml', async (req, res) => {
     res.type('application/rss+xml; charset=utf-8');
     const xml = await buildRssFeedXml(GENERATED_MEDIA_DIR, resolveRequestBaseUrl(req));
     return res.send(xml);
+  });
+
+  app.get('/feed.json', async (req, res) => {
+    res.type('application/feed+json; charset=utf-8');
+    const doc = await buildJsonFeedDocument(GENERATED_MEDIA_DIR, resolveRequestBaseUrl(req));
+    return res.json(doc);
+  });
+
+  app.post('/api/seo/indexnow', async (req, res) => {
+    try {
+      const authCheck = await verifyAdminFirebaseToken(
+        req.headers.authorization,
+        FIREBASE_WEB_CONFIG.apiKey || '',
+        ADMIN_EMAIL
+      );
+      if (!authCheck.ok) {
+        return res.status(authCheck.status).json({ error: authCheck.error });
+      }
+      const base = resolveRequestBaseUrl(req);
+      const rawUrls = Array.isArray(req.body?.urls) ? req.body.urls : [];
+      let targetUrls: string[] = rawUrls
+        .map((u: unknown) => (typeof u === 'string' ? u.trim() : ''))
+        .filter((u: string) => u.length > 0)
+        .map((u: string) => (/^https?:\/\//i.test(u) ? u : `${base}${u.startsWith('/') ? u : `/${u}`}`));
+
+      if (targetUrls.length === 0) {
+        const hydrated = await getHydratedSeoArticles(GENERATED_MEDIA_DIR);
+        targetUrls = hydrated
+          .slice(0, 30)
+          .map((art) => `${base}/article/${encodeURIComponent(art.slug || art.id)}`);
+      }
+
+      const customKey =
+        typeof req.body?.key === 'string' && req.body.key.trim()
+          ? req.body.key.trim().slice(0, 64)
+          : DEFAULT_INDEXNOW_KEY;
+
+      const indexRes = await submitToIndexNow(base, targetUrls, customKey);
+      return res.json(indexRes);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'IndexNow submission failed.';
+      return res.status(500).json({ error: msg });
+    }
   });
 
   app.get('/api/seo/submissions', async (req, res) => {
@@ -1295,19 +1346,22 @@ export function createServerApp() {
         });
       }
 
-      const result = await submitArticlesToGoogleServices(
-        GENERATED_MEDIA_DIR,
-        validated,
-        resolveRequestBaseUrl(req)
-      );
+      const appBase = resolveRequestBaseUrl(req);
+      const [result, indexNowRes] = await Promise.all([
+        submitArticlesToGoogleServices(GENERATED_MEDIA_DIR, validated, appBase),
+        submitToIndexNow(
+          appBase,
+          validated.map((v) => `${appBase}/article/${encodeURIComponent(v.slug || v.id)}`)
+        ).catch(() => null),
+      ]);
 
       return res.json({
-        ok: true,
         ...result,
+        indexNowResult: indexNowRes,
         allSubmissions: readGoogleSubmissions(GENERATED_MEDIA_DIR),
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Google-এ সাবমিট করা সম্ভব হয়নি।';
+      const msg = err instanceof Error ? err.message : 'Google submission failed.';
       return res.status(500).json({ error: msg });
     }
   });
@@ -1389,10 +1443,10 @@ export function createServerApp() {
 
       const canonicalUrl = `${base}/article/${encodeURIComponent(art.slug || art.id)}`;
       const rawTitle = cleanSsrBrand(art.seoTitle || art.title);
-      const fullTitle = rawTitle.includes('সংবাদী') ? rawTitle : `${rawTitle} | সংবাদী`;
+      const fullTitle = /সংবাদী|sangbadi/i.test(rawTitle) ? rawTitle : `${rawTitle} | সংবাদী`;
       const hashtags = Array.from(
         new Set(
-          [...(art.tags || []).map(cleanSsrBrand), art.categoryName || '', 'সংবাদী', 'Sangbadi']
+          [...(art.tags || []).map(cleanSsrBrand), art.categoryName || '', 'সংবাদী', 'বাংলাদেশ']
             .map((t) =>
               t
                 .trim()
@@ -1421,16 +1475,20 @@ export function createServerApp() {
         headline: rawTitle,
         description,
         image: [shareImage],
+        inLanguage: 'bn-BD',
+        isAccessibleForFree: true,
         datePublished: art.publishedAt || new Date().toISOString(),
         dateModified: art.publishedAt || new Date().toISOString(),
         author: {
           '@type': 'Person',
-          name: cleanSsrBrand(art.authorName || 'সংবাদী ডেস্ক'),
+          name: cleanSsrBrand(art.authorName || 'সংবাদী সম্পাদকীয় ডেস্ক'),
         },
         publisher: {
           '@type': 'NewsMediaOrganization',
           name: 'সংবাদী',
           alternateName: 'Sangbadi',
+          publishingPrinciples: `${base}/editorial-policy`,
+          correctionsPolicy: `${base}/corrections-policy`,
           logo: {
             '@type': 'ImageObject',
             url: `${base}/logo.png`,
@@ -1481,35 +1539,58 @@ export function createServerApp() {
     }
   });
 
-  app.get(['/', '/latest', '/breaking', '/epaper', '/photos', '/videos', '/category/:slug'], async (req, res, next) => {
-    try {
-      const ua = String(req.headers['user-agent'] || '');
-      const isProdRuntime = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
-      if (!isProdRuntime && !CRAWLER_UA_RE.test(ua)) {
+  app.get(
+    [
+      '/',
+      '/latest',
+      '/breaking',
+      '/epaper',
+      '/photos',
+      '/videos',
+      '/opinion',
+      '/jobs',
+      '/special',
+      '/search',
+      '/about',
+      '/contact',
+      '/editorial-policy',
+      '/corrections-policy',
+      '/privacy-policy',
+      '/terms',
+      '/ad-policy',
+      '/category/:slug',
+      '/author/:slug',
+    ],
+    async (req, res, next) => {
+      try {
+        const ua = String(req.headers['user-agent'] || '');
+        const isProdRuntime = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
+        if (!isProdRuntime && !CRAWLER_UA_RE.test(ua)) {
+          return next();
+        }
+        const base = resolveRequestBaseUrl(req);
+        const htmlTemplate = await loadHtmlTemplate(base);
+        if (!htmlTemplate) return next();
+
+        const cleanPath = req.path === '/' ? '' : req.path;
+        const canonicalUrl = `${base}${cleanPath}`;
+        const ogImage = `${base}/assets/aistudio/Bangladesh_News_Banner_with_River_Sunrise_aa821fe4.png`;
+        const ssrSiteBlock = [
+          `<link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />`,
+          `<meta property="og:url" content="${escapeHtmlAttr(canonicalUrl)}" />`,
+          `<meta property="og:image" content="${escapeHtmlAttr(ogImage)}" />`,
+          `<meta name="twitter:image" content="${escapeHtmlAttr(ogImage)}" />`,
+        ].join('\n    ');
+
+        const patched = htmlTemplate.replace(/<head>/i, `<head>\n    ${ssrSiteBlock}`);
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300');
+        return res.send(patched);
+      } catch {
         return next();
       }
-      const base = resolveRequestBaseUrl(req);
-      const htmlTemplate = await loadHtmlTemplate(base);
-      if (!htmlTemplate) return next();
-
-      const cleanPath = req.path === '/' ? '' : req.path;
-      const canonicalUrl = `${base}${cleanPath}`;
-      const ogImage = `${base}/assets/aistudio/Bangladesh_News_Banner_with_River_Sunrise_aa821fe4.png`;
-      const ssrSiteBlock = [
-        `<link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />`,
-        `<meta property="og:url" content="${escapeHtmlAttr(canonicalUrl)}" />`,
-        `<meta property="og:image" content="${escapeHtmlAttr(ogImage)}" />`,
-        `<meta name="twitter:image" content="${escapeHtmlAttr(ogImage)}" />`,
-      ].join('\n    ');
-
-      const patched = htmlTemplate.replace(/<head>/i, `<head>\n    ${ssrSiteBlock}`);
-      res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300');
-      return res.send(patched);
-    } catch {
-      return next();
     }
-  });
+  );
 
   return app;
 }

@@ -66,16 +66,16 @@ const USED_LEDGER_FILENAME = '.used-media.json';
 const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
 
 const FALLBACK_QUERY_BY_SCENE: Record<VisualSceneType, string[]> = {
-  parliament: ['bangladesh parliament dhaka', 'government building conference'],
-  cityscape: ['dhaka city street traffic', 'bangladesh urban bridge skyline'],
-  economy: ['chattogram port cargo ship', 'bangladesh garment factory market'],
+  parliament: ['united states capitol washington dc', 'government building conference'],
+  cityscape: ['new york city street skyline', 'manhattan urban avenue architecture'],
+  economy: ['wall street stock exchange finance', 'cargo shipping container port'],
   diplomacy: ['international diplomatic summit flags', 'united nations conference hall'],
-  stadium: ['cricket stadium match pitch', 'football stadium floodlights'],
-  court: ['courthouse justice building pillars', 'legal gavel courtroom'],
+  stadium: ['american football stadium floodlights', 'basketball arena crowd'],
+  court: ['supreme court building pillars', 'courthouse justice gavel'],
   tech: ['server room technology computer', 'fiber optic network microchip'],
-  campus: ['university campus library students', 'classroom books study'],
+  campus: ['university campus library students', 'graduation academic lecture hall'],
   hospital: ['hospital medical clinic doctor', 'modern healthcare laboratory'],
-  nature: ['bangladesh river boat green nature', 'monsoon clouds agriculture field'],
+  nature: ['wind turbines renewable energy landscape', 'forest mountain climate river'],
   newsroom: ['newspaper printing press journalism', 'television news studio microphone'],
 };
 
@@ -208,19 +208,21 @@ async function tryFetchUnusedWikimediaPhoto(
   const usedSet = new Set<number>(usedPageIds);
   const blockedTitlePattern =
     /\b(logo|icon|seal|emblem|flag|coat_of_arms|coat of arms|map|locator|diagram|chart|signature|passport|stamp|symbol|badge)\b/i;
+  const startedAt = Date.now();
 
-  for (const rawQuery of queries.slice(0, 4)) {
+  for (const rawQuery of queries.slice(0, 2)) {
+    if (Date.now() - startedAt > 6500) break;
     const q = rawQuery.trim();
     if (!q) continue;
     try {
       const apiUrl =
-        'https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=15&gsrsearch=' +
+        'https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=12&gsrsearch=' +
         encodeURIComponent(`${q} filetype:bitmap`) +
         '&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=760&format=json';
 
       const safeApiUrl = await assertSafeExternalUrl(apiUrl);
       const res = await fetch(safeApiUrl.toString(), {
-        signal: AbortSignal.timeout(4500),
+        signal: AbortSignal.timeout(3000),
         headers: { 'User-Agent': WIKIMEDIA_USER_AGENT },
       });
       if (!res.ok) continue;
@@ -285,7 +287,6 @@ async function tryFetchUnusedWikimediaPhoto(
 
       if (candidates.length === 0) continue;
 
-      // Strongly prefer real JPEG photographs over PNGs, and offset by article hash for diversity
       candidates.sort((a, b) => {
         const aJpg = a.mime === 'image/jpeg' ? 0 : 1;
         const bJpg = b.mime === 'image/jpeg' ? 0 : 1;
@@ -296,7 +297,8 @@ async function tryFetchUnusedWikimediaPhoto(
       const pool = jpgPool.length > 0 ? jpgPool : candidates;
       const startOffset = seedBytes[4] % pool.length;
 
-      for (let attempt = 0; attempt < Math.min(pool.length, 3); attempt += 1) {
+      for (let attempt = 0; attempt < Math.min(pool.length, 2); attempt += 1) {
+        if (Date.now() - startedAt > 7000) break;
         const chosen = pool[(startOffset + attempt) % pool.length];
         const licenseLabel = chosen.license.replace(/<[^>]+>/g, '').slice(0, 28);
 
@@ -305,7 +307,7 @@ async function tryFetchUnusedWikimediaPhoto(
           return {
             filename: `${seoPrefix}-${chosen.pageid}.jpg`,
             publicPath: chosen.thumburl,
-            photographer: `মুক্ত সংবাদচিত্র (${licenseLabel})`,
+            photographer: `সংবাদী আর্কাইভ ছবি (${licenseLabel})`,
           };
         }
 
@@ -323,7 +325,7 @@ async function tryFetchUnusedWikimediaPhoto(
         return {
           filename,
           publicPath: `/generated-media/${filename}`,
-          photographer: `মুক্ত সংবাদচিত্র (${licenseLabel})`,
+          photographer: `সংবাদী আর্কাইভ ছবি (${licenseLabel})`,
         };
       }
     } catch {
@@ -561,7 +563,7 @@ export async function composeEditorialImage(spec: EditorialVisualSpec): Promise<
   const sunX = 180 + (seedBytes[0] % 840);
   const sunY = 120 + (seedBytes[1] % 180);
   const sunRadius = spec.mood === 'urgent' ? 115 : 85 + (seedBytes[2] % 45);
-  const safeCategory = escapeXml(spec.categoryName.trim().slice(0, 36) || 'সংবাদ');
+  const safeCategory = escapeXml(spec.categoryName.trim().slice(0, 36) || 'News');
   const patternVariant = seedBytes[3] % 6;
 
   const svg = `<?xml version="1.0" encoding="UTF-8"?>
@@ -588,7 +590,7 @@ export async function composeEditorialImage(spec: EditorialVisualSpec): Promise<
   <circle cx="${sunX}" cy="${sunY}" r="${Math.round(sunRadius * 0.55)}" fill="${palette.accent}" fill-opacity="0.32" />
   ${buildSceneMotif(spec.sceneType, palette, seedBytes)}
   <rect x="44" y="42" width="14" height="42" rx="3" fill="${palette.accent}" />
-  <text x="72" y="70" fill="#ffffff" fill-opacity="0.94" font-family="'Noto Sans Bengali', 'Hind Siliguri', sans-serif" font-size="26" font-weight="700">${safeCategory}</text>
+  <text x="72" y="70" fill="#ffffff" fill-opacity="0.94" font-family="'Newsreader', Georgia, serif" font-size="26" font-weight="700">${safeCategory}</text>
   <text x="1156" y="642" text-anchor="end" fill="#ffffff" fill-opacity="0.55" font-family="sans-serif" font-size="16" font-weight="600">SANGBADI EDITORIAL GRAPHIC</text>
 </svg>`;
 
@@ -602,6 +604,6 @@ export async function composeEditorialImage(spec: EditorialVisualSpec): Promise<
   return {
     filename,
     publicPath: `/generated-media/${filename}`,
-    photographer: 'সংবাদী গ্রাফিক্স ডেস্ক',
+    photographer: 'Sangbadi Graphics Desk',
   };
 }

@@ -7,10 +7,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { assignAuthorForCategory } from '../data/authors';
 import { INITIAL_CATEGORIES } from '../data/newsStore';
+import { TOP_50_BANGLADESHI_PORTALS, type PresetNewsPortal } from '../data/topNewsPortals';
 import type { Article } from '../types/news';
-import { toBn } from '../utils/bengali';
 import { useFirebase } from './FirebaseContext';
+
+export { TOP_50_BANGLADESHI_PORTALS, type PresetNewsPortal };
 
 export interface DiscoveredPostItem {
   title: string;
@@ -65,43 +68,16 @@ export interface UnifiedSearchView {
   }>;
 }
 
-export interface PresetNewspaper {
-  serial: number;
-  name: string;
-  url: string;
-  domain: string;
-}
-
-export const PRESET_BD_NEWSPAPERS: PresetNewspaper[] = [
-  { serial: 1, name: 'প্রথম আলো', url: 'https://www.prothomalo.com', domain: 'prothomalo.com' },
-  { serial: 2, name: 'বাংলাদেশ প্রতিদিন', url: 'https://www.bd-pratidin.com', domain: 'bd-pratidin.com' },
-  { serial: 3, name: 'দৈনিক যুগান্তর', url: 'https://www.jugantor.com', domain: 'jugantor.com' },
-  { serial: 4, name: 'কালের কণ্ঠ', url: 'https://www.kalerkantho.com', domain: 'kalerkantho.com' },
-  { serial: 5, name: 'দৈনিক ইত্তেফাক', url: 'https://www.ittefaq.com.bd', domain: 'ittefaq.com.bd' },
-  { serial: 6, name: 'সমকাল', url: 'https://samakal.com', domain: 'samakal.com' },
-  { serial: 7, name: 'দৈনিক জনকণ্ঠ', url: 'https://www.dailyjanakantha.com', domain: 'dailyjanakantha.com' },
-  { serial: 8, name: 'মানবজমিন', url: 'https://mzamin.com', domain: 'mzamin.com' },
-  { serial: 9, name: 'দৈনিক ইনকিলাব', url: 'https://dailyinqilab.com', domain: 'dailyinqilab.com' },
-  { serial: 10, name: 'দৈনিক নয়া দিগন্ত', url: 'https://dailynayadiganta.com', domain: 'dailynayadiganta.com' },
-  { serial: 11, name: 'আমাদের সময়', url: 'https://www.dainikamadershomoy.com', domain: 'dainikamadershomoy.com' },
-  { serial: 12, name: 'যায়যায়দিন', url: 'https://www.jaijaidinbd.com', domain: 'jaijaidinbd.com' },
-  { serial: 13, name: 'কালবেলা', url: 'https://www.kalbela.com', domain: 'kalbela.com' },
-  { serial: 14, name: 'দেশ রূপান্তর', url: 'https://www.deshrupantor.com', domain: 'deshrupantor.com' },
-  { serial: 15, name: 'আজকের পত্রিকা', url: 'https://www.ajkerpatrika.com', domain: 'ajkerpatrika.com' },
-  { serial: 16, name: 'বণিক বার্তা', url: 'https://bonikbarta.com', domain: 'bonikbarta.com' },
-  { serial: 17, name: 'দৈনিক সংবাদ', url: 'https://sangbad.net.bd', domain: 'sangbad.net.bd' },
-  { serial: 18, name: 'দৈনিক সংগ্রাম', url: 'https://dailysangram.com', domain: 'dailysangram.com' },
-  { serial: 19, name: 'দৈনিক মানবকণ্ঠ', url: 'https://www.manobkantha.com.bd', domain: 'manobkantha.com.bd' },
-  { serial: 20, name: 'আলোকিত বাংলাদেশ', url: 'https://www.alokitobangladesh.com', domain: 'alokitobangladesh.com' },
-];
-
-const POSTED_LEDGER_KEY = 'dk_auto_posted_ledger_v1';
+const POSTED_LEDGER_KEY = 'sangbadi_auto_posted_ledger_v2';
+const AUTO_SEARCH_STORAGE_KEY = 'sangbadi_auto_search_enabled_v1';
+export const AUTO_SEARCH_INTERVAL_SECONDS = 30 * 60; // 30 minutes countdown
 
 interface PostedLedgerEntry {
   url: string;
   resolvedUrl?: string;
   sourceTitle: string;
   publishedTitle: string;
+  sourceName?: string;
   postedAt: number;
 }
 
@@ -112,27 +88,23 @@ export type ItemPostStatus =
   | { state: 'duplicate'; reason: string }
   | { state: 'error'; message: string };
 
-const BN_DIGITS_MAP: Record<string, string> = {
-  '০': '0',
-  '১': '1',
-  '২': '2',
-  '৩': '3',
-  '৪': '4',
-  '৫': '5',
-  '৬': '6',
-  '৭': '7',
-  '৮': '8',
-  '৯': '9',
-};
-
-const BN_STOPWORDS = new Set([
-  'এবং', 'ও', 'বা', 'করে', 'করেছে', 'করেছেন', 'করেন', 'করা', 'করার',
-  'হয়', 'হয়ে', 'হয়েছে', 'হচ্ছে', 'হবে', 'থেকে', 'জন্য', 'নিয়ে', 'দিয়ে',
-  'সাথে', 'সঙ্গে', 'এর', 'এই', 'সেই', 'একটি', 'দুই', 'গত', 'আজ', 'নতুন',
-  'আরও', 'বলেন', 'জানান', 'জানিয়েছেন', 'বলা', 'ছিল', 'আছে', 'নেই', 'নয়',
-  'না', 'কি', 'কী', 'যে', 'যা', 'তার', 'তাদের', 'আমাদের', 'দাবি', 'সূত্র',
-  'খবর', 'প্রতিবেদন', 'আপডেট', 'বাংলাদেশ', 'বাংলাদেশের', 'ঢাকা',
-  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'in', 'on', 'to', 'of',
+const STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'into', 'over', 'after',
+  'before', 'about', 'under', 'between', 'among', 'during', 'while', 'where',
+  'when', 'what', 'which', 'who', 'whom', 'whose', 'how', 'why', 'will', 'would',
+  'could', 'should', 'have', 'has', 'had', 'are', 'was', 'were', 'been', 'being',
+  'says', 'said', 'amid', 'new', 'more', 'most', 'some', 'such', 'than', 'then',
+  'also', 'very', 'just', 'only', 'news', 'report', 'update', 'live', 'latest',
+  'breaking', 'video', 'watch', 'read', 'photos', 'opinion', 'analysis', 'in',
+  'on', 'to', 'of', 'at', 'by', 'as', 'is', 'it', 'its', 'or', 'an', 'be',
+  'এবং', 'ও', 'বা', 'করে', 'করেছে', 'করেছেন', 'করেন', 'করতে', 'করা', 'হয়', 'হয়ে',
+  'হয়েছে', 'হয়েছেন', 'হবে', 'হলো', 'থেকে', 'জন্য', 'নিয়ে', 'দিয়ে', 'মধ্যে', 'এই', 'সেই',
+  'গত', 'আজ', 'আগামী', 'নতুন', 'পুরাতন', 'বলেন', 'বলেছেন', 'জানান', 'জানিয়েছেন',
+  'জানা', 'গেছে', 'পাওয়া', 'যায়', 'থাকে', 'থাকেন', 'সাথে', 'সঙ্গে', 'অনুযায়ী', 'বিষয়ে',
+  'একটি', 'দুই', 'তিন', 'আরও', 'সব', 'কিছু', 'তবে', 'কিন্তু', 'যদি', 'তাই', 'কারণে',
+  'বাংলাদেশ', 'বাংলাদেশে', 'বাংলাদেশের', 'ঢাকা', 'ঢাকায়', 'ঢাকার', 'সরকার', 'সরকারের',
+  'জাতীয়', 'প্রতিবেদন', 'সংবাদ', 'সংবাদী', 'খবর', 'বিশেষ', 'নিজস্ব', 'প্রতিবেদক', 'সূত্র',
+  'সূত্রে', 'সর্বশেষ', 'আপডেট', 'হালনাগাদ', 'শুরু', 'শেষ', 'নিয়েছে', 'দিয়েছে', 'রয়েছে',
 ]);
 
 function normalizeUrlKey(raw: string): string {
@@ -141,7 +113,7 @@ function normalizeUrlKey(raw: string): string {
     const params = new URLSearchParams(parsed.search);
     for (const key of [
       'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
-      'fbclid', 'gclid', 'ref', 'oc',
+      'fbclid', 'gclid', 'ref', 'oc', 'cmpid', 'taid',
     ]) {
       params.delete(key);
     }
@@ -155,7 +127,6 @@ function normalizeUrlKey(raw: string): string {
 function normalizeTitleText(raw: string): string {
   return raw
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
-    .replace(/[০-৯]/g, (ch) => BN_DIGITS_MAP[ch] ?? ch)
     .replace(/\s[-|–—]\s[^-|–—]{2,40}$/, '')
     .replace(/[‘’'“”".,।!?:;()[\]{}–—/\\|-]+/g, ' ')
     .replace(/\s+/g, ' ')
@@ -166,10 +137,13 @@ function normalizeTitleText(raw: string): string {
 function extractSignificantTokens(raw: string): string[] {
   return normalizeTitleText(raw)
     .split(' ')
-    .filter((w) => w.length >= 2 && !BN_STOPWORDS.has(w));
+    .filter((w) => w.length >= 3 && !STOPWORDS.has(w));
 }
 
 function stemToken(token: string): string {
+  if (/[\u0980-\u09FF]/.test(token)) {
+    return token.replace(/(?:গুলোর|গুলোতে|গুলো|সমূহের|সমূহ|দেরকে|দের|য়ের|ের|তে|কে|রা)$/, '') || token;
+  }
   if (token.length <= 4) return token;
   return token.slice(0, Math.max(4, token.length - 2));
 }
@@ -199,20 +173,28 @@ function diceBigramSimilarity(a: string, b: string): number {
   return (2 * matches) / (s1.length - 1 + (s2.length - 1));
 }
 
-function areTitlesSimilar(a: string, b: string): boolean {
+function areTitlesSimilar(a: string, b: string, strictMode = false): boolean {
   const normA = normalizeTitleText(a);
   const normB = normalizeTitleText(b);
   if (!normA || !normB) return false;
   if (normA === normB) return true;
-  if (normA.length >= 14 && normB.length >= 14 && (normA.includes(normB) || normB.includes(normA))) {
+
+  const minLen = Math.min(normA.length, normB.length);
+  const maxLen = Math.max(normA.length, normB.length);
+  if (minLen >= 24 && minLen / maxLen >= 0.78 && (normA.includes(normB) || normB.includes(normA))) {
     return true;
   }
-  if (diceBigramSimilarity(normA, normB) >= 0.6) {
+
+  const diceThreshold = strictMode ? 0.92 : 0.87;
+  if (diceBigramSimilarity(normA, normB) >= diceThreshold) {
     return true;
   }
+
+  if (strictMode) return false;
+
   const rawTokensA = extractSignificantTokens(a);
   const rawTokensB = extractSignificantTokens(b);
-  if (rawTokensA.length === 0 || rawTokensB.length === 0) return false;
+  if (rawTokensA.length < 4 || rawTokensB.length < 4) return false;
 
   const stemsA = new Set(rawTokensA.map(stemToken));
   const stemsB = new Set(rawTokensB.map(stemToken));
@@ -220,11 +202,13 @@ function areTitlesSimilar(a: string, b: string): boolean {
   for (const t of stemsA) {
     if (stemsB.has(t)) shared += 1;
   }
-  if (shared === 0) return false;
+  if (shared < 5) return false;
   const minSize = Math.min(stemsA.size, stemsB.size);
   const unionSize = stemsA.size + stemsB.size - shared;
-  return shared / unionSize >= 0.42 || (shared >= 3 && shared / minSize >= 0.5);
+  return unionSize > 0 && (shared / unionSize >= 0.74 || shared / minSize >= 0.84);
 }
+
+const waitMs = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function readPostedLedger(): PostedLedgerEntry[] {
   try {
@@ -240,7 +224,7 @@ function readPostedLedger(): PostedLedgerEntry[] {
 function savePostedLedgerEntry(entry: PostedLedgerEntry) {
   try {
     const prev = readPostedLedger();
-    const next = [entry, ...prev].slice(0, 800);
+    const next = [entry, ...prev].slice(0, 1500);
     localStorage.setItem(POSTED_LEDGER_KEY, JSON.stringify(next));
   } catch {
     // ignore storage quota errors
@@ -254,6 +238,7 @@ interface AutoPublisherContextValue {
   setActivePresetSerial: (val: number | null) => void;
   loadingSingle: boolean;
   loadingAll: boolean;
+  scanProgress: { scanned: number; total: number } | null;
   errorMsg: string | null;
   searchView: UnifiedSearchView | null;
   postStatusMap: Record<string, ItemPostStatus>;
@@ -261,28 +246,35 @@ interface AutoPublisherContextValue {
   batchProgress: { current: number; total: number; currentTitle?: string } | null;
   batchSummary: string | null;
   clearBatchSummary: () => void;
+  autoSearchEnabled: boolean;
+  toggleAutoSearch: (next?: boolean) => void;
+  countdownSeconds: number | null;
+  autoCycleStatus: string | null;
   checkStrictDuplicate: (
     candidateTitle: string,
-    candidateUrls: string[]
+    candidateUrls: string[],
+    postRewriteCheck?: boolean
   ) => { isDuplicate: boolean; reason?: string };
   handleSearchSingle: (overrideUrl?: string, presetSerial?: number) => Promise<void>;
-  handleSearchAllTwentyWebsites: () => Promise<void>;
+  handleSearchAllPortals: () => Promise<UnifiedSearchView | null>;
   publishSinglePost: (
     post: DiscoveredPostItem
   ) => Promise<{ outcome: 'published' | 'duplicate' | 'error'; publishedTitle?: string }>;
   handleBatchPublishAll: (posts: DiscoveredPostItem[]) => Promise<void>;
+  retryFailedPosts: () => Promise<void>;
   stopBatchPublish: () => void;
 }
 
 const AutoPublisherContext = createContext<AutoPublisherContextValue | null>(null);
 
 export function AutoPublisherProvider({ children }: { children: ReactNode }) {
-  const { user, isAdmin, articles, saveAdminArticle } = useFirebase();
+  const { user, isAdmin, articles, settings, saveAdminArticle, saveAdminSettings } = useFirebase();
 
   const [urlInput, setUrlInput] = useState('');
   const [activePresetSerial, setActivePresetSerial] = useState<number | null>(null);
   const [loadingSingle, setLoadingSingle] = useState(false);
   const [loadingAll, setLoadingAll] = useState(false);
+  const [scanProgress, setScanProgress] = useState<{ scanned: number; total: number } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [searchView, setSearchView] = useState<UnifiedSearchView | null>(null);
   const [postStatusMap, setPostStatusMap] = useState<Record<string, ItemPostStatus>>({});
@@ -294,15 +286,28 @@ export function AutoPublisherProvider({ children }: { children: ReactNode }) {
   } | null>(null);
   const [batchSummary, setBatchSummary] = useState<string | null>(null);
 
+  const [autoSearchEnabled, setAutoSearchEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(AUTO_SEARCH_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [countdownSeconds, setCountdownSeconds] = useState<number | null>(null);
+  const [autoCycleStatus, setAutoCycleStatus] = useState<string | null>(null);
+
   const latestArticlesRef = useRef<Article[]>(articles);
   const userRef = useRef(user);
   const isAdminRef = useRef(isAdmin);
   const saveArticleRef = useRef(saveAdminArticle);
+  const saveSettingsRef = useRef(saveAdminSettings);
+  const autoSearchEnabledRef = useRef(autoSearchEnabled);
   const publishedUrlsRef = useRef<Set<string>>(new Set());
   const publishedTitlesRef = useRef<string[]>([]);
   const inFlightUrlsRef = useRef<Set<string>>(new Set());
   const batchRunningRef = useRef(false);
   const cancelBatchRef = useRef(false);
+  const cycleRunningRef = useRef(false);
   const postStatusMapRef = useRef<Record<string, ItemPostStatus>>({});
 
   useEffect(() => {
@@ -321,6 +326,25 @@ export function AutoPublisherProvider({ children }: { children: ReactNode }) {
     saveArticleRef.current = saveAdminArticle;
   }, [saveAdminArticle]);
 
+  useEffect(() => {
+    saveSettingsRef.current = saveAdminSettings;
+  }, [saveAdminSettings]);
+
+  useEffect(() => {
+    autoSearchEnabledRef.current = autoSearchEnabled;
+  }, [autoSearchEnabled]);
+
+  useEffect(() => {
+    if (typeof settings.autoSearchEnabled === 'boolean') {
+      setAutoSearchEnabled(settings.autoSearchEnabled);
+      try {
+        localStorage.setItem(AUTO_SEARCH_STORAGE_KEY, String(settings.autoSearchEnabled));
+      } catch {
+        // ignore
+      }
+    }
+  }, [settings.autoSearchEnabled]);
+
   const updatePostStatus = useCallback((key: string, nextStatus: ItemPostStatus) => {
     postStatusMapRef.current = { ...postStatusMapRef.current, [key]: nextStatus };
     setPostStatusMap((prev) => ({ ...prev, [key]: nextStatus }));
@@ -334,7 +358,8 @@ export function AutoPublisherProvider({ children }: { children: ReactNode }) {
   const checkStrictDuplicate = useCallback(
     (
       candidateTitle: string,
-      candidateUrls: string[]
+      candidateUrls: string[],
+      postRewriteCheck = false
     ): { isDuplicate: boolean; reason?: string } => {
       const ledger = readPostedLedger();
 
@@ -344,7 +369,7 @@ export function AutoPublisherProvider({ children }: { children: ReactNode }) {
         if (publishedUrlsRef.current.has(key)) {
           return {
             isDuplicate: true,
-            reason: 'এই সংবাদের লিংকটি এই সেশনে বা ইতিমধ্যে প্রকাশিত হয়েছে।',
+            reason: 'এই সূত্রের সংবাদটি ইতোমধ্যে এই সেশনে প্রকাশিত হয়েছে।',
           };
         }
         const ledgerHit = ledger.find(
@@ -355,22 +380,36 @@ export function AutoPublisherProvider({ children }: { children: ReactNode }) {
         if (ledgerHit) {
           return {
             isDuplicate: true,
-            reason: `এই সংবাদের লিংকটি ইতিমধ্যে প্রকাশিত ("${ledgerHit.publishedTitle.slice(0, 65)}...")`,
+            reason: `ইতোমধ্যে প্রকাশিত ("${ledgerHit.publishedTitle.slice(0, 65)}...")`,
+          };
+        }
+        const liveUrlHit = latestArticlesRef.current.find(
+          (a) => a.sourceUrl && normalizeUrlKey(a.sourceUrl) === key
+        );
+        if (liveUrlHit) {
+          return {
+            isDuplicate: true,
+            reason: `একই সূত্র থেকে প্রকাশিত ("${liveUrlHit.title.slice(0, 65)}...")`,
           };
         }
       }
 
+      // Check title similarity conservatively so distinct Bangladeshi stories are not dropped
+      const recentLedgerTitles = ledger
+        .slice(0, 250)
+        .map((e) => e.publishedTitle)
+        .filter(Boolean);
       const allKnownTitles: string[] = [
         ...latestArticlesRef.current.map((a) => a.title),
-        ...ledger.flatMap((e) => [e.sourceTitle, e.publishedTitle]),
+        ...recentLedgerTitles,
         ...publishedTitlesRef.current,
       ].filter(Boolean);
 
       for (const known of allKnownTitles) {
-        if (areTitlesSimilar(candidateTitle, known)) {
+        if (areTitlesSimilar(candidateTitle, known, postRewriteCheck)) {
           return {
             isDuplicate: true,
-            reason: `অনুরূপ সংবাদ ইতিমধ্যে ওয়েবসাইটে রয়েছে: "${known.slice(0, 70)}"`,
+            reason: `অনুরূপ সংবাদ ইতোমধ্যে রয়েছে: "${known.slice(0, 70)}"`,
           };
         }
       }
@@ -389,7 +428,7 @@ export function AutoPublisherProvider({ children }: { children: ReactNode }) {
       setActivePresetSerial(presetSerial ?? null);
 
       if (!target) {
-        setErrorMsg('অনুগ্রহ করে একটি ওয়েবসাইটের লিংক লিখুন অথবা নিচের তালিকা থেকে সার্চ করুন।');
+        setErrorMsg('অনুগ্রহ করে একটি সঠিক পোর্টাল লিংক দিন অথবা নিচের শীর্ষ ৫০ বাংলাদেশি পোর্টাল থেকে বেছে নিন।');
         return;
       }
 
@@ -402,7 +441,7 @@ export function AutoPublisherProvider({ children }: { children: ReactNode }) {
         const res = await fetch('/api/check-recent-posts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(18000),
+          signal: AbortSignal.timeout(22000),
           body: JSON.stringify({ url: target }),
         });
 
@@ -418,38 +457,38 @@ export function AutoPublisherProvider({ children }: { children: ReactNode }) {
           setSearchView(null);
           if (res.status === 404 || rawText.trim().startsWith('<!')) {
             setErrorMsg(
-              'এই হোস্টিংয়ে ব্যাকএন্ড সার্ভার API (/api/*) সক্রিয় নেই। সার্চ ফিচার ব্যবহার করতে Node সার্ভারসহ (server.ts) হোস্ট করুন।'
+              'ব্যাকএন্ড এপিআই (/api/*) এই মুহূর্তে পাওয়া যাচ্ছে না। অনুগ্রহ করে সার্ভার চালু আছে কিনা নিশ্চিত করুন।'
             );
           } else if (res.status === 504 || res.status === 502) {
-            setErrorMsg('সার্ভার থেকে উত্তর আসতে বেশি সময় লাগছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
+            setErrorMsg('সংশ্লিষ্ট পোর্টাল সাড়া দিতে বেশি সময় নিচ্ছে। অনুগ্রহ করে আবার চেষ্টা করুন।');
           } else {
-            setErrorMsg(data?.error || 'ওয়েবসাইটটি যাচাই করা সম্ভব হয়নি।');
+            setErrorMsg(data?.error || 'এই নিউজ পোর্টালটি স্ক্যান করা সম্ভব হয়নি।');
           }
           return;
         }
 
-        const paperName =
-          PRESET_BD_NEWSPAPERS.find((p) => p.serial === presetSerial)?.name || data.website;
+        const portalName =
+          TOP_50_BANGLADESHI_PORTALS.find((p) => p.serial === presetSerial)?.name || data.website;
 
         setSearchView({
           mode: 'single',
-          label: `${paperName} (${data.website})`,
+          label: `${portalName} (${data.website})`,
           checkedAtIso: data.checkedAtIso,
           totalCountLast60Min: data.countLast60Min,
           postsLast60Min: data.postsLast60Min.map((p) => ({
             ...p,
-            sourcePaperName: paperName,
+            sourcePaperName: portalName,
             sourceDomain: data.website,
           })),
           latestPostsSample: data.latestPostsSample.map((p) => ({
             ...p,
-            sourcePaperName: paperName,
+            sourcePaperName: portalName,
             sourceDomain: data.website,
           })),
           checkedSources: data.checkedSources,
           siteSummaries: [
             {
-              name: paperName,
+              name: portalName,
               domain: data.website,
               ok: true,
               countLast60Min: data.countLast60Min,
@@ -458,7 +497,7 @@ export function AutoPublisherProvider({ children }: { children: ReactNode }) {
         });
       } catch {
         setSearchView(null);
-        setErrorMsg('সার্ভারের সাথে সংযোগ করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+        setErrorMsg('সার্ভারের সাথে সংযোগ বিচ্ছিন্ন হয়েছে। অনুগ্রহ করে পুনরায় চেষ্টা করুন।');
       } finally {
         setLoadingSingle(false);
       }
@@ -466,54 +505,91 @@ export function AutoPublisherProvider({ children }: { children: ReactNode }) {
     [urlInput, clearPostStatuses]
   );
 
-  const handleSearchAllTwentyWebsites = useCallback(async () => {
+  const handleSearchAllPortals = useCallback(async (): Promise<UnifiedSearchView | null> => {
     setLoadingAll(true);
     setActivePresetSerial(null);
     setErrorMsg(null);
     setBatchSummary(null);
     clearPostStatuses();
+    setScanProgress({ scanned: 0, total: TOP_50_BANGLADESHI_PORTALS.length });
 
     try {
       const chunkSize = 5;
-      const chunks: PresetNewspaper[][] = [];
-      for (let i = 0; i < PRESET_BD_NEWSPAPERS.length; i += chunkSize) {
-        chunks.push(PRESET_BD_NEWSPAPERS.slice(i, i + chunkSize));
+      const chunks: PresetNewsPortal[][] = [];
+      for (let i = 0; i < TOP_50_BANGLADESHI_PORTALS.length; i += chunkSize) {
+        chunks.push(TOP_50_BANGLADESHI_PORTALS.slice(i, i + chunkSize));
+      }
+
+      const chunkResponses: Array<{ chunk: PresetNewsPortal[]; data: BatchCheckResponse }> = [];
+      let scannedCount = 0;
+
+      // Bounded concurrency: run 2 batch requests (10 portals) at a time to avoid socket starvation & drops
+      const MAX_INFLIGHT_CHUNKS = 2;
+      for (let i = 0; i < chunks.length; i += MAX_INFLIGHT_CHUNKS) {
+        const pair = chunks.slice(i, i + MAX_INFLIGHT_CHUNKS);
+        const pairRes = await Promise.all(
+          pair.map(async (chunk) => {
+            try {
+              const res = await fetch('/api/check-recent-posts-batch', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                signal: AbortSignal.timeout(42000),
+                body: JSON.stringify({ urls: chunk.map((p) => p.url) }),
+              });
+              const rawText = await res.text();
+              let data: BatchCheckResponse | null = null;
+              try {
+                data = JSON.parse(rawText) as BatchCheckResponse;
+              } catch {
+                data = null;
+              }
+              if (!res.ok || !data || !Array.isArray(data.results)) {
+                return {
+                  chunk,
+                  data: {
+                    checkedAtIso: new Date().toISOString(),
+                    windowMinutes: 60,
+                    results: chunk.map((c) => ({
+                      requestedUrl: c.url,
+                      ok: false,
+                      error: data?.error || 'অনুরোধ ব্যর্থ হয়েছে',
+                    })),
+                  },
+                };
+              }
+              return { chunk, data };
+            } catch (err) {
+              return {
+                chunk,
+                data: {
+                  checkedAtIso: new Date().toISOString(),
+                  windowMinutes: 60,
+                  results: chunk.map((c) => ({
+                    requestedUrl: c.url,
+                    ok: false,
+                    error: err instanceof Error ? err.message : 'সময়সীমা উত্তীর্ণ',
+                  })),
+                },
+              };
+            } finally {
+              scannedCount += chunk.length;
+              setScanProgress({
+                scanned: Math.min(TOP_50_BANGLADESHI_PORTALS.length, scannedCount),
+                total: TOP_50_BANGLADESHI_PORTALS.length,
+              });
+            }
+          })
+        );
+        chunkResponses.push(...pairRes);
       }
 
       const allItems: Array<{
-        paper: PresetNewspaper;
+        paper: PresetNewsPortal;
         ok: boolean;
         result?: RecentPostsResponse;
         error?: string;
       }> = [];
       let checkedAtIso = new Date().toISOString();
-
-      const chunkResponses = await Promise.all(
-        chunks.map(async (chunk) => {
-          const res = await fetch('/api/check-recent-posts-batch', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: AbortSignal.timeout(22000),
-            body: JSON.stringify({ urls: chunk.map((p) => p.url) }),
-          });
-          const rawText = await res.text();
-          let data: BatchCheckResponse | null = null;
-          try {
-            data = JSON.parse(rawText) as BatchCheckResponse;
-          } catch {
-            data = null;
-          }
-          if (!res.ok || !data || !Array.isArray(data.results)) {
-            if (res.status === 404 || rawText.trim().startsWith('<!')) {
-              throw new Error(
-                'এই হোস্টিংয়ে ব্যাকএন্ড সার্ভার API (/api/*) সক্রিয় নেই। সার্চ ফিচার ব্যবহার করতে Node সার্ভারসহ (server.ts) হোস্ট করুন।'
-              );
-            }
-            throw new Error(data?.error || 'সবগুলো ওয়েবসাইট একত্রে সার্চ করা সম্ভব হয়নি।');
-          }
-          return { chunk, data };
-        })
-      );
 
       for (const { chunk, data } of chunkResponses) {
         if (data.checkedAtIso) checkedAtIso = data.checkedAtIso;
@@ -529,7 +605,9 @@ export function AutoPublisherProvider({ children }: { children: ReactNode }) {
       }
 
       const combinedPosts: DiscoveredPostItem[] = [];
+      const combinedSamples: DiscoveredPostItem[] = [];
       const seenCombinedKeys = new Set<string>();
+      const seenSampleKeys = new Set<string>();
       const siteSummaries: UnifiedSearchView['siteSummaries'] = [];
       const sourcesSet = new Set<string>();
 
@@ -566,20 +644,34 @@ export function AutoPublisherProvider({ children }: { children: ReactNode }) {
             sourceDomain: item.result.website,
           });
         }
+
+        for (const samplePost of item.result.latestPostsSample || []) {
+          const urlKey = normalizeUrlKey(samplePost.url);
+          if (seenSampleKeys.has(urlKey) || seenCombinedKeys.has(urlKey)) continue;
+          seenSampleKeys.add(urlKey);
+          combinedSamples.push({
+            ...samplePost,
+            sourcePaperName: paperName,
+            sourceDomain: item.result.website,
+          });
+        }
       });
 
       combinedPosts.sort((a, b) => b.publishedMs - a.publishedMs);
+      combinedSamples.sort((a, b) => b.publishedMs - a.publishedMs);
 
-      setSearchView({
+      const nextView: UnifiedSearchView = {
         mode: 'all',
-        label: '২০টি জাতীয় সংবাদপত্র (একত্রে সার্চ ফলাফল)',
+        label: 'বাংলাদেশের শীর্ষ ৫০টি নিউজ পোর্টাল (একীভূত স্ক্যান)',
         checkedAtIso,
         totalCountLast60Min: combinedPosts.length,
         postsLast60Min: combinedPosts,
-        latestPostsSample: [],
+        latestPostsSample: combinedSamples.slice(0, 150),
         checkedSources: Array.from(sourcesSet),
         siteSummaries,
-      });
+      };
+      setSearchView(nextView);
+      return nextView;
     } catch (err) {
       setSearchView(null);
       setErrorMsg(
@@ -587,10 +679,12 @@ export function AutoPublisherProvider({ children }: { children: ReactNode }) {
           err.message &&
           !/failed to fetch|load failed|network/i.test(err.message)
           ? err.message
-          : 'সার্ভারের সাথে সংযোগ করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।'
+          : 'শীর্ষ ৫০টি বাংলাদেশি পোর্টাল স্ক্যান সম্পন্ন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
       );
+      return null;
     } finally {
       setLoadingAll(false);
+      setScanProgress(null);
     }
   }, [clearPostStatuses]);
 
@@ -615,55 +709,96 @@ export function AutoPublisherProvider({ children }: { children: ReactNode }) {
         if (preDup.isDuplicate) {
           updatePostStatus(itemKey, {
             state: 'duplicate',
-            reason: preDup.reason || 'এই সংবাদটি ইতিমধ্যে ওয়েবসাইটে প্রকাশিত রয়েছে।',
+            reason: preDup.reason || 'এই সংবাদটি ইতোমধ্যে সংবাদীতে প্রকাশিত হয়েছে।',
           });
           return { outcome: 'duplicate' };
         }
 
         updatePostStatus(itemKey, {
           state: 'processing',
-          step: 'সংবাদ রি-রাইট ও কপিরাইট-মুক্ত ছবি তৈরি হচ্ছে...',
+          step: 'প্রমিত বাংলায় পুনর্লিখন ও অন-পেজ এসইও প্রস্তুত করা হচ্ছে...',
         });
 
-        const prepRes = await fetch('/api/rewrite-and-publish-prep', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            sourceUrl: post.url,
-            originalTitle: post.title,
-            originalExcerpt: post.excerpt,
-            website: post.sourceDomain || '',
-            categories: INITIAL_CATEGORIES.map((c) => ({ id: c.id, name: c.name })),
-          }),
-        });
+        let prepData: Record<string, any> | null = null;
+        let lastPrepErr: Error | null = null;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          try {
+            const prepRes = await fetch('/api/rewrite-and-publish-prep', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: AbortSignal.timeout(45000),
+              body: JSON.stringify({
+                sourceUrl: post.url,
+                originalTitle: post.title,
+                originalExcerpt: post.excerpt,
+                website: post.sourceDomain || '',
+                sourceName: post.sourcePaperName || post.sourceDomain || '',
+                categories: INITIAL_CATEGORIES.map((c) => ({ id: c.id, name: c.name })),
+              }),
+            });
 
-        const prepData = await prepRes.json();
-        if (!prepRes.ok) {
-          throw new Error(prepData?.error || 'স্বয়ংক্রিয় রি-রাইট ব্যর্থ হয়েছে।');
+            const rawText = await prepRes.text();
+            let parsedJson: Record<string, any> | null = null;
+            try {
+              parsedJson = JSON.parse(rawText) as Record<string, any>;
+            } catch {
+              parsedJson = null;
+            }
+
+            if (prepRes.ok && parsedJson) {
+              prepData = parsedJson;
+              break;
+            }
+
+            const statusRetryable = prepRes.status === 429 || prepRes.status >= 500;
+            lastPrepErr = new Error(
+              parsedJson?.error || `সংবাদ পুনর্লিখন ও প্রস্তুতি ব্যর্থ হয়েছে (${prepRes.status})।`
+            );
+            if (!statusRetryable || attempt === 1) {
+              throw lastPrepErr;
+            }
+          } catch (fetchErr) {
+            lastPrepErr =
+              fetchErr instanceof Error
+                ? fetchErr
+                : new Error('সংবাদ পুনর্লিখনে সংযোগ সমস্যা হয়েছে।');
+            if (attempt === 1) throw lastPrepErr;
+          }
+          await waitMs(1200 * (attempt + 1));
+        }
+
+        if (!prepData) {
+          throw lastPrepErr || new Error('সংবাদ পুনর্লিখন ও প্রস্তুতি ব্যর্থ হয়েছে।');
         }
 
         const resolvedUrl =
           typeof prepData.resolvedSourceUrl === 'string' ? prepData.resolvedSourceUrl : post.url;
+        const sourcePortalName =
+          (typeof prepData.sourceName === 'string' && prepData.sourceName) ||
+          post.sourcePaperName ||
+          post.sourceDomain ||
+          'বাংলাদেশি সংবাদ মাধ্যম';
 
-        const postDup = checkStrictDuplicate(prepData.title, [post.url, resolvedUrl]);
+        const postDup = checkStrictDuplicate(prepData.title, [post.url, resolvedUrl], true);
         if (postDup.isDuplicate) {
           updatePostStatus(itemKey, {
             state: 'duplicate',
-            reason: postDup.reason || 'একই বিষয়ের সংবাদ ইতিমধ্যে প্রকাশিত হওয়ায় বাদ দেওয়া হয়েছে।',
+            reason: postDup.reason || 'দ্বৈত প্রকাশনা এড়াতে অনুরূপ সংবাদটি বাদ দেওয়া হয়েছে।',
           });
           return { outcome: 'duplicate' };
         }
 
         updatePostStatus(itemKey, {
           state: 'processing',
-          step: 'ওয়েবসাইটে প্রকাশ ও Google SEO সাবমিট হচ্ছে...',
+          step: 'সংবাদীতে প্রকাশ এবং গুগল নিউজ ও ইনডেক্সনাউ-তে জমা দেওয়া হচ্ছে...',
         });
 
         publishedUrlsRef.current.add(urlKey);
         if (resolvedUrl) publishedUrlsRef.current.add(normalizeUrlKey(resolvedUrl));
         publishedTitlesRef.current.push(post.title, prepData.title);
 
-        const saved = await saveArticleRef.current({
+        const assignedAuthor = assignAuthorForCategory(prepData.categoryId);
+        const articlePayload = {
           title: prepData.title,
           subTitle: prepData.subTitle || undefined,
           slug: prepData.seoSlug || '',
@@ -671,25 +806,52 @@ export function AutoPublisherProvider({ children }: { children: ReactNode }) {
           seoDescription: prepData.seoDescription || '',
           excerpt: prepData.excerpt,
           content: prepData.content,
+          keyTakeaways: Array.isArray(prepData.keyTakeaways) ? prepData.keyTakeaways : [],
+          originalAnalysis: prepData.originalAnalysis || '',
+          factCheckedBy: prepData.factCheckedBy || 'সংবাদী তথ্য যাচাই ডেস্ক',
+          sourceName: sourcePortalName,
+          sourceUrl: resolvedUrl,
           categoryId: prepData.categoryId,
           categoryName: prepData.categoryName,
           tags: Array.isArray(prepData.tags) ? prepData.tags : [],
           featuredImage: prepData.imageUrl,
           imageCaption: prepData.imageCaption || '',
           imageAlt: prepData.imageAlt || '',
-          imagePhotographer: prepData.imagePhotographer || 'সংবাদী গ্রাফিক্স ডেস্ক',
-          authorName: 'সংবাদী ডেস্ক',
+          imagePhotographer: prepData.imagePhotographer || 'সংবাদী ফটো ও গ্রাফিক্স ডেস্ক',
+          authorId: assignedAuthor.id,
+          authorName: assignedAuthor.name,
+          authorDesignation: assignedAuthor.designation,
+          authorAvatar: assignedAuthor.avatar,
+          authorBio: assignedAuthor.bio,
           readingTimeMinutes: Number(prepData.readingTimeMinutes || 3),
           isBreaking: true,
+          isAutoPublished: true,
           publishedAt: new Date().toISOString(),
-          status: 'published',
-        });
+          status: 'published' as const,
+        };
 
-        // Fire subscriber email + Google Search Console / News SEO ping
+        let saved: Article | null = null;
+        for (let saveAttempt = 0; saveAttempt < 2; saveAttempt += 1) {
+          try {
+            saved = await saveArticleRef.current(articlePayload);
+            break;
+          } catch (saveErr) {
+            const msg = saveErr instanceof Error ? saveErr.message : '';
+            if (/permission|insufficient|unauthorized/i.test(msg) || saveAttempt === 1) {
+              throw saveErr;
+            }
+            await waitMs(1000);
+          }
+        }
+        if (!saved) {
+          throw new Error('ডাটাবেজে সংবাদ সংরক্ষণ করা যায়নি।');
+        }
+
+        // Fire subscriber email + Google Search Console / News + IndexNow ping
         if (userRef.current && saved.status === 'published') {
           try {
             const idToken = await userRef.current.getIdToken();
-            await fetch('/api/notify-subscribers', {
+            void fetch('/api/notify-subscribers', {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
@@ -712,8 +874,19 @@ export function AutoPublisherProvider({ children }: { children: ReactNode }) {
                 },
               }),
             }).catch(() => null);
+
+            void fetch('/api/seo/indexnow', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${idToken}`,
+              },
+              body: JSON.stringify({
+                urls: [`/article/${saved.slug || saved.id}`],
+              }),
+            }).catch(() => null);
           } catch {
-            // ignore secondary notification error
+            // ignore secondary notification errors
           }
         }
 
@@ -722,6 +895,7 @@ export function AutoPublisherProvider({ children }: { children: ReactNode }) {
           resolvedUrl,
           sourceTitle: post.title,
           publishedTitle: prepData.title,
+          sourceName: sourcePortalName,
           postedAt: Date.now(),
         });
 
@@ -757,61 +931,225 @@ export function AutoPublisherProvider({ children }: { children: ReactNode }) {
       setBatchPosting(true);
       setBatchSummary(null);
 
+      // Deduplicate URLs cleanly while preserving all unique discovered posts (zero arbitrary cap)
+      const uniqueQueue: DiscoveredPostItem[] = [];
+      const seenBatchUrls = new Set<string>();
+      for (const item of posts) {
+        const key = normalizeUrlKey(item.url);
+        if (seenBatchUrls.has(key)) continue;
+        seenBatchUrls.add(key);
+        uniqueQueue.push(item);
+      }
+
       let publishedCount = 0;
       let duplicateCount = 0;
-      let errorCount = 0;
+      let completedCount = 0;
+      const failedItems: DiscoveredPostItem[] = [];
 
-      for (let i = 0; i < posts.length; i += 1) {
-        if (cancelBatchRef.current) break;
+      const runQueue = async (queue: DiscoveredPostItem[], totalLabelCount: number, isRecoveryPass = false) => {
+        let nextIndex = 0;
+        const CONCURRENCY = isRecoveryPass ? 2 : 3;
+        const worker = async () => {
+          while (!cancelBatchRef.current) {
+            const idx = nextIndex;
+            nextIndex += 1;
+            if (idx >= queue.length) break;
 
-        const post = posts[i];
-        setBatchProgress({
-          current: i + 1,
-          total: posts.length,
-          currentTitle: post.title,
-        });
+            const post = queue[idx];
+            const currentState = postStatusMapRef.current[post.url];
+            if (currentState?.state === 'published') {
+              if (!isRecoveryPass) {
+                duplicateCount += 1;
+                completedCount += 1;
+              }
+              continue;
+            }
 
-        const currentState = postStatusMapRef.current[post.url];
-        if (currentState?.state === 'published') {
-          duplicateCount += 1;
-          continue;
-        }
+            setBatchProgress({
+              current: Math.min(totalLabelCount, isRecoveryPass ? totalLabelCount : completedCount + 1),
+              total: totalLabelCount,
+              currentTitle: isRecoveryPass
+                ? `পুনঃপ্রচেষ্টা: ${post.title}`
+                : post.title,
+            });
 
-        const res = await publishSinglePost(post);
-        if (res.outcome === 'published') {
-          publishedCount += 1;
-        } else if (res.outcome === 'duplicate') {
-          duplicateCount += 1;
-        } else {
-          errorCount += 1;
+            const res = await publishSinglePost(post);
+            if (!isRecoveryPass) {
+              completedCount += 1;
+            }
+            if (res.outcome === 'published') {
+              publishedCount += 1;
+            } else if (res.outcome === 'duplicate') {
+              duplicateCount += 1;
+            } else if (!isRecoveryPass) {
+              failedItems.push(post);
+            }
+          }
+        };
+
+        await Promise.all(
+          Array.from({ length: Math.min(CONCURRENCY, queue.length) }, () => worker())
+        );
+      };
+
+      await runQueue(uniqueQueue, uniqueQueue.length, false);
+
+      // Automatic recovery pass for transient network/timeout errors so drops stay near zero
+      let remainingErrors = 0;
+      if (!cancelBatchRef.current && failedItems.length > 0) {
+        await waitMs(1800);
+        const recoveryTargets = failedItems.filter(
+          (item) => postStatusMapRef.current[item.url]?.state === 'error'
+        );
+        if (recoveryTargets.length > 0) {
+          let nextIdx = 0;
+          const recoverWorker = async () => {
+            while (!cancelBatchRef.current) {
+              const idx = nextIdx;
+              nextIdx += 1;
+              if (idx >= recoveryTargets.length) break;
+              const item = recoveryTargets[idx];
+              setBatchProgress({
+                current: idx + 1,
+                total: recoveryTargets.length,
+                currentTitle: `পুনরুদ্ধার হচ্ছে: ${item.title}`,
+              });
+              const r = await publishSinglePost(item);
+              if (r.outcome === 'published') publishedCount += 1;
+              else if (r.outcome === 'duplicate') duplicateCount += 1;
+              else remainingErrors += 1;
+            }
+          };
+          await Promise.all(
+            Array.from({ length: Math.min(2, recoveryTargets.length) }, () => recoverWorker())
+          );
         }
       }
 
       const summaryParts: string[] = [];
       if (publishedCount > 0) {
         summaryParts.push(
-          `${toBn(publishedCount)}টি নতুন সংবাদ রি-রাইট, ইমেজ SEO ও Google সাবমিশনসহ প্রকাশিত হয়েছে`
+          `সম্পূর্ণ অন-পেজ এসইও ও গুগল নিউজ/ইনডেক্সনাউ সাবমিশনসহ ${publishedCount}টি নতুন সংবাদ প্রকাশিত হয়েছে`
         );
       }
       if (duplicateCount > 0) {
-        summaryParts.push(
-          `${toBn(duplicateCount)}টি ডুপ্লিকেট সংবাদ ২বার পোস্ট এড়াতে কঠোরভাবে বাদ দেওয়া হয়েছে`
-        );
+        summaryParts.push(`${duplicateCount}টি পূর্বে প্রকাশিত/ডুপ্লিকেট বাদ দেওয়া হয়েছে`);
       }
-      if (errorCount > 0) {
-        summaryParts.push(`${toBn(errorCount)}টি সংবাদ প্রক্রিয়াকরণে সমস্যা হয়েছে`);
+      if (remainingErrors > 0) {
+        summaryParts.push(`${remainingErrors}টি অস্থায়ী ত্রুটির কারণে বাকি রয়েছে`);
       }
       if (cancelBatchRef.current) {
         summaryParts.push('(অ্যাডমিন কর্তৃক থামানো হয়েছে)');
       }
 
       setBatchProgress(null);
-      setBatchSummary(summaryParts.join(' · ') || 'কোনো নতুন পোস্ট প্রক্রিয়া করা হয়নি।');
+      setBatchSummary(summaryParts.join(' · ') || 'প্রকাশ করার মতো নতুন কোনো সংবাদ পাওয়া যায়নি।');
       batchRunningRef.current = false;
       setBatchPosting(false);
     },
     [publishSinglePost]
   );
+
+  const retryFailedPosts = useCallback(async () => {
+    if (!searchView || batchRunningRef.current) return;
+    const candidates = [
+      ...searchView.postsLast60Min,
+      ...searchView.latestPostsSample,
+    ].filter((p) => postStatusMapRef.current[p.url]?.state === 'error');
+    if (candidates.length > 0) {
+      await handleBatchPublishAll(candidates);
+    }
+  }, [searchView, handleBatchPublishAll]);
+
+  const runFullAutoSearchCycle = useCallback(async () => {
+    if (!autoSearchEnabledRef.current || !isAdminRef.current || !userRef.current) return;
+    if (cycleRunningRef.current) return;
+
+    cycleRunningRef.current = true;
+    setCountdownSeconds(null);
+    setAutoCycleStatus('বাংলাদেশের শীর্ষ ৫০টি নিউজ পোর্টালে স্বয়ংক্রিয় অনুসন্ধান চলছে...');
+
+    try {
+      const view = await handleSearchAllPortals();
+      if (!autoSearchEnabledRef.current) {
+        setAutoCycleStatus(null);
+        return;
+      }
+
+      const publishTargets =
+        view && view.postsLast60Min.length > 0
+          ? view.postsLast60Min
+          : (view?.latestPostsSample || []).filter((p) => p.minutesAgo <= 180);
+
+      if (publishTargets.length > 0) {
+        setAutoCycleStatus(
+          `${publishTargets.length}টি নতুন সংবাদ পাওয়া গেছে — সব যোগ্য সংবাদ স্বয়ংক্রিয়ভাবে প্রকাশ হচ্ছে...`
+        );
+        await handleBatchPublishAll(publishTargets);
+      } else {
+        setAutoCycleStatus('স্ক্যান সম্পন্ন — সাম্প্রতিক সময়ে নতুন কোনো সংবাদ পাওয়া যায়নি।');
+      }
+    } finally {
+      cycleRunningRef.current = false;
+      if (autoSearchEnabledRef.current) {
+        setCountdownSeconds(AUTO_SEARCH_INTERVAL_SECONDS);
+        setAutoCycleStatus('পরবর্তী স্বয়ংক্রিয় অনুসন্ধান ও প্রকাশনা চক্র ৩০:০০ মিনিট পর শুরু হবে');
+      } else {
+        setCountdownSeconds(null);
+        setAutoCycleStatus(null);
+      }
+    }
+  }, [handleSearchAllPortals, handleBatchPublishAll]);
+
+  const toggleAutoSearch = useCallback(
+    (next?: boolean) => {
+      const target = typeof next === 'boolean' ? next : !autoSearchEnabledRef.current;
+      autoSearchEnabledRef.current = target;
+      setAutoSearchEnabled(target);
+      try {
+        localStorage.setItem(AUTO_SEARCH_STORAGE_KEY, String(target));
+      } catch {
+        // ignore
+      }
+      if (isAdminRef.current && userRef.current) {
+        void saveSettingsRef.current({ autoSearchEnabled: target }).catch(() => {});
+      }
+
+      if (target) {
+        void runFullAutoSearchCycle();
+      } else {
+        cancelBatchRef.current = true;
+        setCountdownSeconds(null);
+        setAutoCycleStatus(null);
+      }
+    },
+    [runFullAutoSearchCycle]
+  );
+
+  // Resume countdown cleanly if autoSearchEnabled is ON at mount/login and no cycle or timer is active
+  useEffect(() => {
+    if (!isAdmin || !user) return;
+    if (autoSearchEnabled && countdownSeconds === null && !cycleRunningRef.current) {
+      setCountdownSeconds(AUTO_SEARCH_INTERVAL_SECONDS);
+      setAutoCycleStatus('অটো-সার্চ চালু রয়েছে — পরবর্তী চক্র ৩০:০০ মিনিট পর (অথবা ম্যানুয়ালি চালান)');
+    }
+    if (!autoSearchEnabled && countdownSeconds !== null) {
+      setCountdownSeconds(null);
+    }
+  }, [isAdmin, user, autoSearchEnabled, countdownSeconds]);
+
+  // 1-second tick for 30-minute countdown; restarts cycle when reaching 00:00
+  useEffect(() => {
+    if (!autoSearchEnabled || countdownSeconds === null || !isAdmin) return;
+    if (countdownSeconds <= 0) {
+      void runFullAutoSearchCycle();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setCountdownSeconds((prev) => (prev !== null && prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [autoSearchEnabled, countdownSeconds, isAdmin, runFullAutoSearchCycle]);
 
   const stopBatchPublish = useCallback(() => {
     cancelBatchRef.current = true;
@@ -830,6 +1168,7 @@ export function AutoPublisherProvider({ children }: { children: ReactNode }) {
         setActivePresetSerial,
         loadingSingle,
         loadingAll,
+        scanProgress,
         errorMsg,
         searchView,
         postStatusMap,
@@ -837,11 +1176,16 @@ export function AutoPublisherProvider({ children }: { children: ReactNode }) {
         batchProgress,
         batchSummary,
         clearBatchSummary,
+        autoSearchEnabled,
+        toggleAutoSearch,
+        countdownSeconds,
+        autoCycleStatus,
         checkStrictDuplicate,
         handleSearchSingle,
-        handleSearchAllTwentyWebsites,
+        handleSearchAllPortals,
         publishSinglePost,
         handleBatchPublishAll,
+        retryFailedPosts,
         stopBatchPublish,
       }}
     >

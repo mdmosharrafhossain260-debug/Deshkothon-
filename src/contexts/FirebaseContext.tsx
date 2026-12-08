@@ -893,7 +893,9 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   ): Promise<Article> => {
     if (!user || !isAdmin) throw new Error('শুধুমাত্র অ্যাডমিন সংবাদ প্রকাশ বা সম্পাদনা করতে পারবেন।');
     const uid = sanitizeId(user.uid);
-    const id = sanitizeId(input.id || `art-${Date.now()}`);
+    const isExplicitId = Boolean(input.id && input.id.trim());
+    const generatedId = `art-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const id = sanitizeId(isExplicitId ? (input.id as string) : generatedId);
     const path = `articles/${id}`;
     const cat =
       INITIAL_CATEGORIES.find((c) => c.id === input.categoryId || c.slug === input.categoryId) ||
@@ -901,7 +903,8 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     const nowIso = input.publishedAt || new Date().toISOString();
 
     const docRef = doc(db, 'articles', id);
-    const existingSnap = await getDoc(docRef);
+    const existingSnap = isExplicitId ? await getDoc(docRef) : null;
+    const hasExisting = Boolean(existingSnap?.exists());
 
     const seoEnriched = autoEnrichArticleSeo({
       id,
@@ -922,7 +925,11 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       .filter(Boolean)
       .slice(0, 15);
 
-    const payload = {
+    const cleanKeyTakeaways = Array.isArray(input.keyTakeaways)
+      ? input.keyTakeaways.map((k) => clampStr(k, 400)).filter(Boolean).slice(0, 10)
+      : [];
+
+    const payload: Record<string, unknown> = {
       id,
       title: clampStr(input.title, 300),
       subTitle: clampStr(input.subTitle, 300),
@@ -935,11 +942,27 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         500
       ),
       imageCaption: clampStr(seoEnriched.imageCaption, 400),
-      imagePhotographer: clampStr(input.imagePhotographer || 'সংবাদী ডেস্ক', 120),
+      imageAlt: clampStr(input.imageAlt || seoEnriched.imageAlt, 400),
+      imagePhotographer: clampStr(input.imagePhotographer || 'সংবাদী ফটো ও গ্রাফিক্স ডেস্ক', 120),
       categoryId: clampStr(cat.id, 64),
       categoryName: clampStr(input.categoryName || cat.name, 120),
-      authorName: clampStr(input.authorName || userAccount?.displayName || 'সংবাদী ডেস্ক', 120),
+      authorId: clampStr(input.authorId || 'sangbadi-desk', 128),
+      authorName: clampStr(input.authorName || userAccount?.displayName || 'সংবাদী বার্তাকক্ষ', 120),
       authorDesignation: clampStr(input.authorDesignation || 'নিজস্ব প্রতিবেদক', 120),
+      authorAvatar: clampStr(input.authorAvatar, 500),
+      authorBio: clampStr(input.authorBio, 500),
+      sourceName: clampStr(input.sourceName, 160),
+      sourceUrl: clampStr(input.sourceUrl, 600),
+      keyTakeaways: cleanKeyTakeaways,
+      originalAnalysis: clampStr(input.originalAnalysis, 4000),
+      factCheckedBy: clampStr(input.factCheckedBy || 'সংবাদী তথ্য যাচাই ডেস্ক', 200),
+      correctionNote: clampStr(input.correctionNote, 1000),
+      isSponsored: Boolean(input.isSponsored),
+      isAutoPublished: Boolean(input.isAutoPublished),
+      seoTitle: clampStr(input.seoTitle || seoEnriched.seoTitle, 200),
+      seoDescription: clampStr(input.seoDescription || seoEnriched.seoDescription, 400),
+      sponsorBrandName: clampStr(input.sponsorBrandName, 160),
+      sponsorLink: clampStr(input.sponsorLink, 500),
       publishedAt: clampStr(nowIso, 60),
       status: input.status === 'draft' ? 'draft' : 'published',
       isLead: Boolean(input.isLead),
@@ -950,10 +973,10 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       viewCount: Math.max(0, Number(input.viewCount ?? 0)),
       readingTimeMinutes: Math.max(1, Number(input.readingTimeMinutes || 3)),
       tags,
-      createdByUid: existingSnap.exists()
-        ? String(existingSnap.data().createdByUid || uid)
+      createdByUid: hasExisting
+        ? String(existingSnap!.data()!.createdByUid || uid)
         : uid,
-      createdAt: existingSnap.exists() ? existingSnap.data().createdAt : serverTimestamp(),
+      createdAt: hasExisting ? existingSnap!.data()!.createdAt : serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
 
@@ -965,9 +988,6 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
 
     return {
       ...payload,
-      seoTitle: input.seoTitle || seoEnriched.seoTitle,
-      seoDescription: input.seoDescription || seoEnriched.seoDescription,
-      imageAlt: input.imageAlt || seoEnriched.imageAlt,
       createdAt: undefined,
       updatedAt: nowIso,
     } as unknown as Article;
@@ -1087,6 +1107,12 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       telegramUrl: clampStr(merged.telegramUrl, 500),
       affiliatesEnabled: merged.affiliatesEnabled !== false,
       affiliatesSeeded: Boolean(merged.affiliatesSeeded),
+      autoSearchEnabled: Boolean(merged.autoSearchEnabled),
+      autoSearchIntervalMinutes: Math.min(
+        180,
+        Math.max(5, Number(merged.autoSearchIntervalMinutes ?? 30) || 30)
+      ),
+      indexNowKey: clampStr(merged.indexNowKey || 'sangbadi-indexnow-2026', 128),
       updatedAt: serverTimestamp(),
     };
     try {

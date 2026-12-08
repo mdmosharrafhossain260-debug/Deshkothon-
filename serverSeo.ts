@@ -446,6 +446,17 @@ ${urls}
     '/category/special',
     '/about',
     '/contact',
+    '/editorial-policy',
+    '/corrections-policy',
+    '/privacy-policy',
+    '/terms',
+    '/ad-policy',
+    '/author/rafiqul-islam',
+    '/author/nusrat-jahan',
+    '/author/mahmud-hasan',
+    '/author/farhana-rahman',
+    '/author/tanvir-ahmed',
+    '/author/sangbadi-editorial-desk',
   ];
   const staticUrls = staticRoutes
     .map(
@@ -537,15 +548,109 @@ export async function buildRssFeedXml(baseDir: string, appBaseUrl: string): Prom
      xmlns:atom="http://www.w3.org/2005/Atom"
      xmlns:media="http://search.yahoo.com/mrss/">
   <channel>
-    <title>সংবাদী (Sangbadi)</title>
+    <title>সংবাদী</title>
     <link>${escapeXml(base)}</link>
-    <description>সত্যের সাথে মানুষের কথা দেশের কথা — সর্বশেষ বাংলা সংবাদ</description>
+    <description>সত্যের সাথে মানুষের কথা দেশের কথা — বাংলাদেশের শীর্ষস্থানীয় বস্তুনিষ্ঠ বাংলা সংবাদ পোর্টাল</description>
     <language>bn</language>
     <atom:link rel="hub" href="https://pubsubhubbub.appspot.com/" />
     <atom:link rel="self" href="${escapeXml(`${base}/feed.xml`)}" type="application/rss+xml" />
 ${itemXml}
   </channel>
 </rss>`;
+}
+
+export async function buildJsonFeedDocument(
+  baseDir: string,
+  appBaseUrl: string
+): Promise<Record<string, unknown>> {
+  const base = safeHttpBase(appBaseUrl);
+  const items = await getHydratedSeoArticles(baseDir);
+
+  return {
+    version: 'https://jsonfeed.org/version/1.1',
+    title: 'সংবাদী — বাংলাদেশের বস্তুনিষ্ঠ বাংলা সংবাদ পোর্টাল',
+    home_page_url: base,
+    feed_url: `${base}/feed.json`,
+    description:
+      'বাংলাদেশের শীর্ষস্থানীয় আধুনিক ও বস্তুনিষ্ঠ অনলাইন বাংলা সংবাদ পোর্টাল। সত্যের সাথে মানুষের কথা দেশের কথা।',
+    language: 'bn-BD',
+    icon: `${base}/assets/aistudio/Bengali_News_Globe_Emblem__1__3ee19f52.png`,
+    favicon: `${base}/assets/aistudio/Bengali_News_Globe_Emblem__1__3ee19f52.png`,
+    items: items.slice(0, 60).map((item) => {
+      const url = `${base}/article/${encodeURIComponent(item.slug || item.id)}`;
+      return {
+        id: url,
+        url,
+        title: item.seoTitle || item.title,
+        summary: item.seoDescription || item.excerpt || item.title,
+        image: resolveAbsoluteImageUrl(item.featuredImage, base),
+        date_published:
+          item.publishedAt && Number.isFinite(Date.parse(item.publishedAt))
+            ? new Date(item.publishedAt).toISOString()
+            : new Date().toISOString(),
+        authors: [{ name: item.authorName || 'সংবাদী সম্পাদকীয় ডেস্ক' }],
+        tags: Array.isArray(item.tags) ? item.tags.slice(0, 8) : [],
+      };
+    }),
+  };
+}
+
+export const DEFAULT_INDEXNOW_KEY = 'sangbadi-indexnow-2026';
+
+export async function submitToIndexNow(
+  appBaseUrl: string,
+  urls: string[],
+  indexNowKey = DEFAULT_INDEXNOW_KEY
+): Promise<{
+  ok: boolean;
+  status: number | null;
+  submittedCount: number;
+  endpoint: string;
+}> {
+  const base = safeHttpBase(appBaseUrl);
+  const cleanKey = (indexNowKey || DEFAULT_INDEXNOW_KEY).trim();
+  const urlList = urls
+    .map((u) => u.trim())
+    .filter((u) => /^https?:\/\//i.test(u))
+    .slice(0, 100);
+
+  if (urlList.length === 0) {
+    return { ok: false, status: null, submittedCount: 0, endpoint: 'https://api.indexnow.org/indexnow' };
+  }
+
+  let host = 'sangbadi.com';
+  try {
+    host = new URL(base).host;
+  } catch {
+    // ignore
+  }
+
+  try {
+    const resp = await fetch('https://api.indexnow.org/indexnow', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({
+        host,
+        key: cleanKey,
+        keyLocation: `${base}/${cleanKey}.txt`,
+        urlList,
+      }),
+    });
+    return {
+      ok: resp.ok || resp.status === 202,
+      status: resp.status,
+      submittedCount: urlList.length,
+      endpoint: 'https://api.indexnow.org/indexnow',
+    };
+  } catch {
+    return {
+      ok: false,
+      status: null,
+      submittedCount: urlList.length,
+      endpoint: 'https://api.indexnow.org/indexnow',
+    };
+  }
 }
 
 export async function submitArticlesToGoogleServices(

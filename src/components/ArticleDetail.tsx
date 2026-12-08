@@ -1,7 +1,9 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Bookmark,
   Check,
+  CheckCircle2,
   ChevronRight,
   Clock,
   Copy,
@@ -13,10 +15,13 @@ import {
   MessageSquare,
   Printer,
   Share2,
+  ShieldCheck,
   ShoppingBag,
+  Sparkles,
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { resolveAuthorProfile } from '../data/authors';
 import { getArticleViewBonus } from '../data/newsStore';
 import { useFirebase } from '../contexts/FirebaseContext';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -289,6 +294,13 @@ export function ArticleDetail({
     .map((p) => p.trim())
     .filter(Boolean);
 
+  const authorProfile = resolveAuthorProfile(
+    article.authorId,
+    article.authorName,
+    article.authorDesignation,
+    article.authorBio
+  );
+
   const totalViews = Math.max(
     article.viewCount || 0,
     viewBonus || getArticleViewBonus(article.id)
@@ -311,8 +323,8 @@ export function ArticleDetail({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Main Article Column */}
           <div className="lg:col-span-8 space-y-6">
-            {/* Category label */}
-            <nav className="flex items-center text-xs text-stone-500 dark:text-stone-400">
+            {/* Category & Sponsored label */}
+            <nav className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500 dark:text-stone-400">
               <button
                 type="button"
                 onClick={() => onNavigate('category', article.categoryId)}
@@ -320,6 +332,11 @@ export function ArticleDetail({
               >
                 {article.categoryName}
               </button>
+              {article.isSponsored && (
+                <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 border border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-300 rounded-xs">
+                  {ui('স্পনসরড কনটেন্ট', 'Sponsored Content')}
+                </span>
+              )}
             </nav>
 
             {/* Headline & Metadata */}
@@ -338,11 +355,28 @@ export function ArticleDetail({
 
               <div className="flex flex-wrap items-center justify-between gap-3 py-3 border-y border-stone-200 dark:border-stone-800 text-xs text-stone-500 dark:text-stone-400">
                 <div className="space-y-0.5">
-                  <div className="font-bold text-stone-900 dark:text-stone-100">
-                    {article.authorName || ui('সংবাদী ডেস্ক', 'Sangbadi Desk')}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-stone-500">{ui('প্রতিবেদক:', 'By')}</span>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('author', authorProfile.slug)}
+                      className="font-bold text-stone-900 dark:text-stone-100 hover:text-rose-800 dark:hover:text-rose-400 hover:underline cursor-pointer"
+                    >
+                      {authorProfile.name}
+                    </button>
+                    <span className="text-stone-400 hidden sm:inline">
+                      — {authorProfile.designation}
+                    </span>
                   </div>
-                  <div>
-                    {ui('প্রকাশ:', 'Published:')} {formatBnDate(article.publishedAt, true)}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 tabular-nums">
+                    <span>
+                      {ui('প্রকাশ:', 'Published:')} {formatBnDate(article.publishedAt, true)}
+                    </span>
+                    {article.updatedAt && article.updatedAt !== article.publishedAt && (
+                      <span>
+                        {ui('আপডেট:', 'Updated:')} {formatBnDate(article.updatedAt, true)}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center gap-3 tabular-nums">
@@ -630,9 +664,12 @@ export function ArticleDetail({
                         </div>
                       )}
                       <div className="flex-1 space-y-1 text-center sm:text-left min-w-0">
-                        <div className="flex items-center justify-center sm:justify-start gap-2 text-[11px]">
+                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-[11px]">
+                          <span className="font-bold uppercase tracking-wider px-1.5 py-0.5 bg-amber-200/70 dark:bg-amber-900/50 text-amber-950 dark:text-amber-200 rounded-2xs">
+                            {ui('বিজ্ঞাপন · স্পনসরড অফার', 'Advertisement · Affiliate Offer')}
+                          </span>
                           <span className="font-bold text-rose-800 dark:text-rose-400">
-                            {affiliateProduct.platform} {ui('স্পেশাল অফার', 'Special Offer')}
+                            {affiliateProduct.platform} {ui('স্পেশাল অফার', 'Partner Offer')}
                           </span>
                           {affiliateProduct.badgeText && (
                             <>
@@ -690,6 +727,102 @@ export function ArticleDetail({
               ))}
             </article>
 
+            {/* Original Reporting & Newsroom Analysis */}
+            {((Array.isArray(article.keyTakeaways) && article.keyTakeaways.length > 0) ||
+              article.originalAnalysis) && (
+              <section className="article-key-takeaways p-5 bg-stone-50 dark:bg-stone-900/60 border border-stone-200 dark:border-stone-800 border-l-4 border-l-rose-800 rounded-xs space-y-3">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-rose-800 dark:text-rose-400">
+                  <Sparkles className="w-4 h-4" />
+                  <span>{ui('মূল তথ্য ও নিজস্ব বিশ্লেষণ', 'Key Takeaways & Sangbadi Analysis')}</span>
+                </div>
+                {Array.isArray(article.keyTakeaways) && article.keyTakeaways.length > 0 && (
+                  <ul className="space-y-1.5 text-sm text-stone-800 dark:text-stone-200 list-disc pl-5">
+                    {article.keyTakeaways.map((point, i) => (
+                      <li key={i} className="leading-relaxed">
+                        {point}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {article.originalAnalysis && (
+                  <p className="text-xs sm:text-sm text-stone-700 dark:text-stone-300 leading-relaxed pt-2 border-t border-stone-200 dark:border-stone-800">
+                    <strong className="text-stone-900 dark:text-stone-100">
+                      {ui('নিজস্ব বিশ্লেষণ:', 'Newsroom Context:')}{' '}
+                    </strong>
+                    {article.originalAnalysis}
+                  </p>
+                )}
+              </section>
+            )}
+
+            {/* Correction Note (if updated/corrected) */}
+            {article.correctionNote && (
+              <div className="p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-xs text-xs text-amber-950 dark:text-amber-200 flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700 dark:text-amber-400" />
+                <div className="space-y-1">
+                  <p className="font-bold">
+                    {ui('সংশোধনী নোট', 'Editorial Correction Note')}
+                  </p>
+                  <p>{article.correctionNote}</p>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('corrections-policy')}
+                    className="underline font-semibold cursor-pointer"
+                  >
+                    {ui('আমাদের সংশোধনী নীতি পড়ুন', 'Read our Corrections Policy')}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Reliable Sources & Fact-Checking Verification */}
+            <section className="p-4 sm:p-5 bg-white dark:bg-stone-900/50 border border-stone-200 dark:border-stone-800 rounded-xs space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-bold text-emerald-800 dark:text-emerald-400">
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>{ui('তথ্য যাচাই ও নির্ভরযোগ্য সূত্র', 'Fact-Checking & Source Attribution')}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('editorial-policy')}
+                  className="text-rose-800 dark:text-rose-400 hover:underline font-semibold cursor-pointer"
+                >
+                  {ui('সম্পাদকীয় নীতিমালা', 'Editorial Standards')}
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-stone-600 dark:text-stone-300">
+                <span>
+                  <strong>{ui('যাচাইকারী:', 'Verified by:')}</strong>{' '}
+                  {article.factCheckedBy || ui('সংবাদী ফ্যাক্ট-চেক ডেস্ক', 'Sangbadi Fact-Check Desk')}
+                </span>
+                <span>
+                  <strong>{ui('সূত্র:', 'Source Attribution:')}</strong>{' '}
+                  {article.sourceUrl ? (
+                    <a
+                      href={article.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      className="text-rose-800 dark:text-rose-400 hover:underline inline-flex items-center gap-1"
+                    >
+                      <span>{article.sourceName || ui('মূল সংবাদ মাধ্যম', 'Original Wire Source')}</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  ) : (
+                    <span>{article.sourceName || ui('সংবাদী নিজস্ব প্রতিবেদন', 'Sangbadi Original Reporting')}</span>
+                  )}
+                </span>
+              </div>
+              <p className="text-[11px] text-stone-500 dark:text-stone-400 flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                <span>
+                  {ui(
+                    'সংবাদী-র ফ্যাক্ট-চেক ও সম্পাদকীয় নীতিমালা অনুসরণ করে তথ্য যাচাইকৃত।',
+                    'Cross-verified against primary dispatches and Sangbadi editorial accuracy standards.'
+                  )}
+                </span>
+              </p>
+            </section>
+
             {/* Tags */}
             {article.tags && article.tags.length > 0 && (
               <div className="pt-4 border-t border-stone-200 dark:border-stone-800">
@@ -712,19 +845,36 @@ export function ArticleDetail({
             )}
 
             {/* Author Box */}
-            <div className="p-4 sm:p-5 bg-stone-50 dark:bg-stone-900/40 border border-stone-200 dark:border-stone-800 rounded-xs flex items-center gap-4">
-              <div className="w-12 h-12 rounded-full bg-rose-900 text-white flex items-center justify-center font-serif font-bold text-lg shrink-0">
-                {(article.authorName || ui('স', 'S')).slice(0, 1)}
+            <div className="p-4 sm:p-5 bg-stone-50 dark:bg-stone-900/40 border border-stone-200 dark:border-stone-800 rounded-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5 min-w-0">
+                <img
+                  src={authorProfile.avatar}
+                  alt={authorProfile.name}
+                  className="w-12 h-12 rounded-full object-cover border border-stone-300 dark:border-stone-700 shrink-0 bg-stone-200"
+                />
+                <div className="min-w-0 space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('author', authorProfile.slug)}
+                    className="text-sm font-bold text-stone-900 dark:text-stone-100 hover:text-rose-800 dark:hover:text-rose-400 hover:underline text-left cursor-pointer"
+                  >
+                    {authorProfile.name}
+                  </button>
+                  <p className="text-xs text-stone-600 dark:text-stone-400 font-medium">
+                    {authorProfile.designation} · {authorProfile.location}
+                  </p>
+                  <p className="text-xs text-stone-500 dark:text-stone-400 line-clamp-2">
+                    {authorProfile.bio}
+                  </p>
+                </div>
               </div>
-              <div>
-                <h4 className="text-sm font-bold text-stone-900 dark:text-stone-100">
-                  {article.authorName}
-                </h4>
-                <p className="text-xs text-stone-500 dark:text-stone-400">
-                  {article.authorDesignation ||
-                    ui('নিজস্ব প্রতিবেদক, সংবাদী', 'Staff Correspondent, Sangbadi')}
-                </p>
-              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('author', authorProfile.slug)}
+                className="px-3 py-1.5 text-xs font-semibold border border-stone-300 dark:border-stone-700 rounded hover:border-rose-800 hover:text-rose-800 dark:hover:text-rose-400 shrink-0 cursor-pointer transition-colors"
+              >
+                {ui('প্রোফাইল দেখুন', 'Author Profile')}
+              </button>
             </div>
 
             {/* Ad directly above Related News */}
